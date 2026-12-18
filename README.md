@@ -1,0 +1,186 @@
+# Steplio — Visual Step-by-Step Learning Sandbox
+
+> Any topic. Any learner. One browser tab. No paywall. No answer spoilers. Powered by Gemini 2.0 Flash.
+
+**Live demo:** `<CLOUD_RUN_URL>`
+
+---
+
+## The Problem
+
+Existing learning tools break momentum in three ways:
+
+1. **Paywalls mid-session** — BYJU's, Unacademy, and most EdTech platforms gate help precisely when a learner is stuck.
+2. **Answer dumps** — ChatGPT pastes the finished code or the complete budget. The learner never reasoned through the step, so they cannot replicate it.
+3. **No visual layer** — A wall of text does not map a household budget, a microservices architecture, or the water cycle. AI assistants also guess at ambiguous input instead of asking one clarifying question first.
+
+The gap is sharpest for three underserved groups: **everyday citizens** navigating money and digital safety; **students** who need step-by-step reasoning, not answer keys; and **working tech professionals** (SWEs, PMs, QA, AI engineers, FDEs) who need scenario practice that mirrors real work.
+
+---
+
+## Solution
+
+Steplio takes any topic — a household budget, a whiteboard sketch, a system design question, a PRD draft — and turns it into a **visual, spoiler-free, Socratic mastery loop**:
+
+1. Snap, paste, or pick a preset
+2. Ambiguity clarification check (one question, then proceed)
+3. Live Mermaid diagram rendered in the browser
+4. Three locked progressive milestones — unlock one at a time
+5. Per-step Socratic hint (Gemini asks a guiding question, never gives the answer)
+6. Teach-back scoring: prove you understood it in one sentence
+
+---
+
+## System Architecture
+
+```mermaid
+flowchart TD
+    A["User: Text / Image / Preset"] --> B{"Ambiguity\nCheck"}
+    B -->|"Clear"| C["/api/analyze"]
+    B -->|"Ambiguous"| D["Clarification\nQuestion"]
+    D --> E["User Answers"] --> C
+    C --> F["Gemini 2.0 Flash\nStructured JSON output"]
+    F --> G["Mermaid Diagram\nRendered in Browser"]
+    F --> H["3 Locked\nMilestone Cards"]
+    H --> I["Milestone 1 Open"]
+    I --> J{"Learner\nAttempts"}
+    J --> K["/api/hint\nSocratic Q only"]
+    K --> J
+    J --> L["Got It — Unlock Next"]
+    L --> M{"All 3\nDone?"}
+    M -->|"No"| I
+    M -->|"Yes"| N["Teach It Back\nCard"]
+    N --> O["/api/teachback\nScore + Feedback"]
+    O --> P["1-5 Stars\nCelebration State"]
+    style F fill:#1a73e8,color:#fff
+    style C fill:#1a73e8,color:#fff
+    style K fill:#1a73e8,color:#fff
+    style O fill:#1a73e8,color:#fff
+```
+
+---
+
+## Key Engineering Highlights
+
+| Feature | Implementation |
+|---|---|
+| **Multimodal ingestion** | Image bytes decoded from base64 and passed as `image/jpeg` part to Gemini Vision |
+| **Structured output** | `response_mime_type="application/json"` on analyze and teach-back endpoints |
+| **Spoiler-free hints** | Hint prompt explicitly instructs Gemini to ask a Socratic question, never reveal the answer |
+| **Mermaid fallback** | `mermaid.render()` errors caught; raw code shown in `<pre>` — demo never crashes |
+| **VAPT-hardened backend** | No wildcard CORS, security headers middleware, rate limiting, no `str(e)` in responses, startup secret validation |
+| **Zero cold-start** | `--min-instances 1` on Cloud Run; demo-safe |
+| **Single-service deploy** | FastAPI serves both API and static HTML — no CDN, no separate frontend build |
+
+---
+
+## Project Structure
+
+```
+steplio/
+├── main.py              # FastAPI app — all endpoints, middleware, security controls
+├── requirements.txt     # fastapi, uvicorn[standard], google-generativeai, python-multipart
+├── Dockerfile           # python:3.12-slim, --no-server-header
+├── .env.example         # Copy to .env and fill GEMINI_API_KEY
+├── .gitignore
+├── LICENSE              # MIT
+├── README.md
+├── ARCHITECTURE.md      # Prompt design, failure modes, security notes
+└── static/
+    └── index.html       # Single-page app — Tailwind CDN + Mermaid.js CDN + vanilla JS
+```
+
+---
+
+## Local Setup
+
+```bash
+# 1. Clone
+git clone https://github.com/TanuShree952838/steplio.git
+cd steplio
+
+# 2. Create virtual environment
+python3 -m venv .venv
+source .venv/bin/activate        # Windows: .venv\Scripts\activate
+
+# 3. Install dependencies
+pip install -r requirements.txt
+
+# 4. Configure secret
+cp .env.example .env
+# Edit .env and set GEMINI_API_KEY=your_key_here
+
+# 5. Run
+export GEMINI_API_KEY=$(grep GEMINI_API_KEY .env | cut -d= -f2)
+uvicorn main:app --reload --port 8080
+
+# 6. Open
+open http://localhost:8080
+```
+
+---
+
+## Google Cloud Run Deployment
+
+```bash
+# Authenticate and set project
+gcloud auth login
+gcloud config set project YOUR_PROJECT_ID
+
+# Deploy (single command — builds, pushes, and deploys)
+gcloud run deploy steplio \
+  --source . \
+  --platform managed \
+  --region us-central1 \
+  --allow-unauthenticated \
+  --set-env-vars "GEMINI_API_KEY=your_key_here" \
+  --memory 512Mi \
+  --timeout 60 \
+  --min-instances 1
+```
+
+The command returns a live `.run.app` URL. `--min-instances 1` eliminates cold-start latency during demos.
+
+---
+
+## API Reference
+
+| Route | Method | Description |
+|---|---|---|
+| `/` | GET | Serves the single-page frontend |
+| `/health` | GET | Returns `{status, timestamp}` — no internals exposed |
+| `/api/analyze` | POST | Main endpoint: topic → Mermaid diagram + 3 milestones |
+| `/api/hint` | POST | Per-milestone Socratic hint (never reveals the answer) |
+| `/api/teachback` | POST | Scores a one-sentence teach-back response (1–5 stars) |
+
+---
+
+## Three Demo Presets
+
+| Preset | Audience | Diagram type |
+|---|---|---|
+| Household Budget (₹50K/month) | Citizen / Life Skills | Flowchart — income to expense buckets |
+| Water Cycle | Student / Science | Sequence diagram — evaporation to collection |
+| RAG Pipeline Design | AI Engineer / FDE | Architecture flowchart — query to retrieval to LLM |
+
+---
+
+## Security
+
+- API key loaded from environment variable — never hardcoded or committed
+- No wildcard CORS (frontend is same-origin)
+- Security headers on every response (X-Frame-Options, CSP, nosniff, Referrer-Policy)
+- Server fingerprint stripped (`server` header removed)
+- Rate limiting: 15 requests / 60 s / IP
+- Input sanitisation: HTML tags rejected (HTTP 400), body size limited (HTTP 413)
+- OpenAPI schema disabled in all environments
+
+See [ARCHITECTURE.md](ARCHITECTURE.md) for the full security notes.
+
+---
+
+## Built At
+
+Gemini 4 Sprints — Google DeepMind & Google Cloud (18 Dec 2026)
+
+**Stack:** Python · FastAPI · Gemini 2.0 Flash · Mermaid.js · Tailwind CSS · Google Cloud Run

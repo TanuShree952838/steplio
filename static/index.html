@@ -1,0 +1,575 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Steplio — Visual Step Learning</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js"></script>
+  <style>
+    body { font-family: system-ui, -apple-system, BlinkMacSystemFont, sans-serif; }
+    .gradient-text {
+      background: linear-gradient(135deg, #818cf8, #c084fc);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+    .card { background: #0f1117; border: 1px solid #1e2130; border-radius: 12px; }
+    .btn-primary {
+      background: linear-gradient(135deg, #6366f1, #8b5cf6);
+      transition: all 0.2s;
+    }
+    .btn-primary:hover { opacity: 0.88; transform: translateY(-1px); }
+    .preset-card { transition: all 0.2s ease; cursor: pointer; }
+    .preset-card:hover { border-color: #6366f1 !important; transform: translateY(-3px); box-shadow: 0 8px 24px rgba(99,102,241,0.15); }
+    .preset-active { border-color: #6366f1 !important; }
+    .milestone-locked { opacity: 0.45; pointer-events: none; }
+    .milestone-active { border-color: #6366f1 !important; background: #13111f !important; }
+    .milestone-done { border-color: #22c55e !important; }
+    #diagram-container svg { max-width: 100%; height: auto; }
+    .spinner { animation: spin 0.9s linear infinite; }
+    @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+    .fade-in { animation: fadeIn 0.3s ease; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+    .pulse-dot { animation: pulse 2s infinite; }
+    @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
+  </style>
+</head>
+<body class="bg-gray-950 text-gray-100 min-h-screen">
+
+  <!-- Header -->
+  <header class="border-b border-gray-800/60 px-6 py-3 flex items-center justify-between sticky top-0 z-10 bg-gray-950/95 backdrop-blur">
+    <div class="flex items-center gap-3">
+      <span class="text-xl font-black gradient-text tracking-tight">Steplio</span>
+      <span class="text-gray-600 text-xs hidden sm:block">Visual Step Learning</span>
+    </div>
+    <div class="flex items-center gap-2">
+      <span class="bg-indigo-950 text-indigo-300 text-xs px-2.5 py-1 rounded-full border border-indigo-800/60">Gemini 2.0 Flash</span>
+      <span class="flex items-center gap-1.5 bg-green-950 text-green-300 text-xs px-2.5 py-1 rounded-full border border-green-800/60">
+        <span class="w-1.5 h-1.5 bg-green-400 rounded-full pulse-dot"></span>Live
+      </span>
+    </div>
+  </header>
+
+  <main class="max-w-5xl mx-auto px-4 sm:px-6 py-8">
+
+    <!-- Input Section -->
+    <section id="input-section">
+      <div class="text-center mb-8">
+        <h1 class="text-3xl font-bold mb-2">What do you want to learn?</h1>
+        <p class="text-gray-500 text-sm">Pick a scenario or describe any topic — life skills, school subjects, or tech challenges.</p>
+      </div>
+
+      <!-- Preset Cards -->
+      <div class="grid grid-cols-3 gap-4 mb-5">
+        <div class="card preset-card border p-4" onclick="loadPreset('budget', this)">
+          <div class="text-2xl mb-2">🏠</div>
+          <div class="font-semibold text-sm mb-1 text-gray-100">Household Budget</div>
+          <div class="text-gray-500 text-xs mb-2">₹50K income · plan savings</div>
+          <span class="text-indigo-400 text-xs font-medium bg-indigo-950/60 px-2 py-0.5 rounded-full border border-indigo-900">Citizen · Life Skills</span>
+        </div>
+        <div class="card preset-card border p-4" onclick="loadPreset('water', this)">
+          <div class="text-2xl mb-2">🌊</div>
+          <div class="font-semibold text-sm mb-1 text-gray-100">Water Cycle</div>
+          <div class="text-gray-500 text-xs mb-2">Evaporation to precipitation</div>
+          <span class="text-purple-400 text-xs font-medium bg-purple-950/60 px-2 py-0.5 rounded-full border border-purple-900">Student · Science</span>
+        </div>
+        <div class="card preset-card border p-4" onclick="loadPreset('rag', this)">
+          <div class="text-2xl mb-2">🤖</div>
+          <div class="font-semibold text-sm mb-1 text-gray-100">RAG Pipeline Design</div>
+          <div class="text-gray-500 text-xs mb-2">Vector store · chunking · retrieval</div>
+          <span class="text-cyan-400 text-xs font-medium bg-cyan-950/60 px-2 py-0.5 rounded-full border border-cyan-900">AI Engineer · FDE</span>
+        </div>
+      </div>
+
+      <!-- Custom Input -->
+      <div class="card border p-4">
+        <textarea id="topic-input"
+          class="w-full bg-transparent text-gray-200 text-sm resize-none outline-none placeholder-gray-700 leading-relaxed"
+          rows="3"
+          placeholder="Or describe your own topic: explain my household budget, debug this system design, teach me the water cycle..."></textarea>
+
+        <div class="flex flex-wrap items-center gap-3 mt-3 pt-3 border-t border-gray-800/80">
+          <!-- Image upload -->
+          <label class="flex items-center gap-1.5 text-gray-500 text-xs cursor-pointer hover:text-gray-300 transition-colors">
+            <input type="file" id="image-upload" accept="image/*" class="hidden" onchange="handleImageUpload(this)">
+            <span>📷</span> Add image / handwriting
+          </label>
+          <span id="image-indicator" class="text-green-400 text-xs hidden">✓ Image attached</span>
+
+          <div class="ml-auto flex items-center gap-2">
+            <select id="persona-select" class="bg-gray-900 text-gray-300 text-xs rounded-lg px-2.5 py-1.5 border border-gray-700 outline-none">
+              <option value="general">🎯 General</option>
+              <option value="citizen">🏠 Citizen</option>
+              <option value="student">📚 Student</option>
+              <option value="engineer">💻 Engineer / FDE</option>
+            </select>
+            <button onclick="analyze()" class="btn-primary text-white text-sm font-semibold px-5 py-2 rounded-lg">
+              Map It →
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Loading -->
+    <div id="loading" class="hidden text-center py-16 fade-in">
+      <div class="inline-flex items-center gap-3 text-indigo-400">
+        <svg class="spinner w-5 h-5" fill="none" viewBox="0 0 24 24">
+          <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+          <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
+        </svg>
+        <span class="text-sm font-medium" id="loading-text">Building your learning map...</span>
+      </div>
+    </div>
+
+    <!-- Clarification -->
+    <div id="clarification-section" class="hidden card border p-6 mt-6 fade-in">
+      <div class="flex items-center gap-2 text-yellow-400 text-sm font-semibold mb-3">
+        <span>🤔</span> Quick clarification before we begin
+      </div>
+      <p id="clarification-question" class="text-gray-200 text-sm mb-4 leading-relaxed"></p>
+      <div class="flex gap-3">
+        <input id="clarification-answer" type="text"
+          class="flex-1 bg-gray-900 border border-gray-700 rounded-lg px-3 py-2 text-sm text-gray-200 outline-none focus:border-indigo-500 transition-colors"
+          placeholder="Your answer..."
+          onkeydown="if(event.key==='Enter') submitClarification()">
+        <button onclick="submitClarification()" class="btn-primary text-white text-sm font-medium px-4 py-2 rounded-lg whitespace-nowrap">
+          Continue →
+        </button>
+      </div>
+    </div>
+
+    <!-- Results -->
+    <div id="results-section" class="hidden mt-8 fade-in">
+
+      <!-- Topic Header -->
+      <div class="flex items-start justify-between mb-6">
+        <div>
+          <h2 id="topic-title" class="text-xl font-bold text-gray-100"></h2>
+          <p id="topic-summary" class="text-gray-500 text-sm mt-0.5"></p>
+        </div>
+        <button onclick="resetApp()" class="text-gray-600 text-sm hover:text-gray-400 transition-colors mt-1 whitespace-nowrap ml-4">
+          ← New Topic
+        </button>
+      </div>
+
+      <!-- Diagram + Milestones -->
+      <div class="grid grid-cols-5 gap-5 mb-5">
+
+        <!-- Diagram -->
+        <div class="col-span-3 card border p-5">
+          <div class="flex items-center gap-2 text-xs text-gray-600 mb-4">
+            <span class="w-2 h-2 bg-indigo-500 rounded-full"></span>
+            <span>Learning Map</span>
+          </div>
+          <div id="diagram-container" class="overflow-auto min-h-48 flex items-center justify-center rounded-lg bg-gray-900/30 p-3">
+            <span class="text-gray-700 text-sm">Diagram loading...</span>
+          </div>
+        </div>
+
+        <!-- Milestones -->
+        <div class="col-span-2">
+          <div class="text-xs text-gray-600 mb-3 flex items-center gap-2">
+            <span>Progress Milestones</span>
+            <span id="progress-label" class="text-indigo-400">0 / 3</span>
+          </div>
+          <div id="milestones-container" class="flex flex-col gap-2.5"></div>
+        </div>
+      </div>
+
+      <!-- Active Milestone Detail -->
+      <div id="milestone-detail" class="hidden card border p-5 mb-5 fade-in">
+        <div class="flex items-center gap-2 mb-3">
+          <span id="detail-step" class="bg-indigo-900/80 text-indigo-300 text-xs px-2.5 py-0.5 rounded-full border border-indigo-700/50 font-medium"></span>
+          <h3 id="detail-title" class="font-semibold text-gray-100"></h3>
+        </div>
+        <p id="detail-description" class="text-gray-400 text-sm leading-relaxed mb-5"></p>
+
+        <div class="border-t border-gray-800/80 pt-4">
+          <div class="text-xs text-gray-600 mb-2.5">Write your understanding, then ask for a Socratic hint:</div>
+          <div class="flex gap-2.5">
+            <input id="attempt-input" type="text"
+              class="flex-1 bg-gray-900 border border-gray-700 rounded-lg px-3 py-2 text-sm text-gray-200 outline-none focus:border-indigo-500 transition-colors"
+              placeholder="Your attempt or understanding..."
+              onkeydown="if(event.key==='Enter') getHint()">
+            <button onclick="getHint()" id="hint-btn" class="bg-gray-800 hover:bg-gray-700 text-sm px-3.5 py-2 rounded-lg border border-gray-700 transition-colors whitespace-nowrap">
+              Hint 💡
+            </button>
+          </div>
+          <div id="hint-text" class="hidden mt-3 text-sm text-yellow-200 bg-yellow-950/30 border border-yellow-800/40 rounded-lg p-3 leading-relaxed"></div>
+
+          <div class="flex justify-end mt-4">
+            <button onclick="unlockNext()" class="btn-primary text-white text-sm font-medium px-5 py-2 rounded-lg">
+              Got it — Next Step →
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Teach-Back -->
+      <div id="teachback-section" class="hidden card border p-6 fade-in">
+        <div class="flex items-center gap-2 text-green-400 font-semibold text-sm mb-1">
+          <span>🎯</span> Final Check: Teach It Back
+        </div>
+        <p class="text-gray-500 text-xs mb-4">Complete all milestones, then prove you understand it in one sentence.</p>
+        <p id="teachback-prompt" class="text-gray-200 text-sm mb-4 leading-relaxed font-medium"></p>
+        <div class="flex gap-2.5 mb-4">
+          <input id="teachback-input" type="text"
+            class="flex-1 bg-gray-900 border border-gray-700 rounded-lg px-3 py-2 text-sm text-gray-200 outline-none focus:border-green-500 transition-colors"
+            placeholder="Your one-sentence explanation..."
+            onkeydown="if(event.key==='Enter') submitTeachBack()">
+          <button onclick="submitTeachBack()" class="btn-primary text-white text-sm font-medium px-4 py-2 rounded-lg whitespace-nowrap">
+            Submit
+          </button>
+        </div>
+        <div id="teachback-result" class="hidden"></div>
+      </div>
+
+    </div>
+  </main>
+
+  <!-- Footer -->
+  <footer class="text-center text-gray-800 text-xs py-6 mt-8">
+    Built at Gemini 4 Sprints · Powered by Gemini 2.0 Flash
+  </footer>
+
+  <script>
+    mermaid.initialize({
+      startOnLoad: false,
+      theme: 'dark',
+      securityLevel: 'loose',
+      flowchart: { htmlLabels: true, curve: 'basis' },
+      sequence: { useMaxWidth: true },
+    });
+
+    const presets = {
+      budget: {
+        text: "I earn ₹50,000 per month. My monthly expenses: rent ₹15,000, groceries ₹8,000, loan EMI ₹5,000, phone ₹500, electricity ₹800. Help me understand where my money goes step by step and build a savings plan.",
+        persona: "citizen"
+      },
+      water: {
+        text: "Explain the water cycle — evaporation, condensation, precipitation and collection — and how all the stages are interconnected. Walk me through it step by step.",
+        persona: "student"
+      },
+      rag: {
+        text: "Design a RAG pipeline for a customer support chatbot that handles 10,000 queries per day. Help me decide: ChromaDB vs Pinecone, PDF chunking strategy, and query rewriting for better retrieval quality.",
+        persona: "engineer"
+      }
+    };
+
+    let state = {
+      topic: '',
+      imageB64: null,
+      persona: 'general',
+      milestones: [],
+      currentMilestone: 0,
+      completedCount: 0,
+      topicTitle: '',
+      teachBackPrompt: '',
+    };
+
+    function loadPreset(key, el) {
+      const p = presets[key];
+      document.getElementById('topic-input').value = p.text;
+      document.getElementById('persona-select').value = p.persona;
+      document.querySelectorAll('.preset-card').forEach(c => c.classList.remove('preset-active'));
+      el.classList.add('preset-active');
+    }
+
+    function handleImageUpload(input) {
+      const file = input.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = e => {
+        state.imageB64 = e.target.result.split(',')[1];
+        document.getElementById('image-indicator').classList.remove('hidden');
+      };
+      reader.readAsDataURL(file);
+    }
+
+    async function analyze(clarificationAnswer = null) {
+      const text = document.getElementById('topic-input').value.trim();
+      if (!text && !state.imageB64) {
+        alert('Please enter a topic or upload an image.');
+        return;
+      }
+      state.topic = text;
+      state.persona = document.getElementById('persona-select').value;
+      state.completedCount = 0;
+
+      setLoading(true, 'Building your learning map...');
+      hideSection('results-section');
+      hideSection('clarification-section');
+
+      try {
+        const body = {
+          text: text || 'Analyze the image and create a learning map',
+          persona: state.persona,
+          image_b64: state.imageB64 || null,
+          clarification_answer: clarificationAnswer || null,
+        };
+        const res = await fetch('/api/analyze', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+        });
+        if (!res.ok) {
+          const err = await res.text();
+          throw new Error(err);
+        }
+        const data = await res.json();
+
+        if (data.needs_clarification && !clarificationAnswer) {
+          showClarification(data.clarification_question);
+        } else {
+          await renderResults(data);
+        }
+      } catch (err) {
+        // STG-017: never surface raw server error text to the user
+        alert('Something went wrong. Please try again.');
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    function showClarification(q) {
+      document.getElementById('clarification-question').textContent = q;
+      showSection('clarification-section');
+      setTimeout(() => document.getElementById('clarification-answer').focus(), 100);
+    }
+
+    async function submitClarification() {
+      const a = document.getElementById('clarification-answer').value.trim();
+      if (!a) return;
+      hideSection('clarification-section');
+      await analyze(a);
+    }
+
+    async function renderResults(data) {
+      state.milestones = data.milestones || [];
+      state.topicTitle = data.topic_title || 'Learning Map';
+      state.teachBackPrompt = data.teach_back_prompt || '';
+      state.currentMilestone = 0;
+
+      document.getElementById('topic-title').textContent = data.topic_title;
+      document.getElementById('topic-summary').textContent = data.topic_summary || '';
+
+      updateProgressLabel();
+      await renderMermaid(data.mermaid_code || '');
+      renderMilestoneCards();
+
+      showSection('results-section');
+      setTimeout(() => openMilestone(0), 200);
+    }
+
+    async function renderMermaid(code) {
+      const container = document.getElementById('diagram-container');
+      container.innerHTML = '<span class="text-gray-700 text-sm">Rendering...</span>';
+      if (!code) {
+        container.innerHTML = '<span class="text-gray-700 text-sm">No diagram generated.</span>';
+        return;
+      }
+      try {
+        const id = 'mermaid-' + Date.now();
+        const { svg } = await mermaid.render(id, code.trim());
+        container.innerHTML = svg;
+        container.querySelector('svg').style.maxHeight = '340px';
+      } catch (err) {
+        console.warn('Mermaid render error:', err);
+        container.innerHTML = `
+          <div class="w-full text-left">
+            <div class="text-yellow-600 text-xs mb-2">⚠ Diagram (text view):</div>
+            <pre class="text-xs text-gray-500 overflow-auto p-2 bg-gray-900/60 rounded whitespace-pre-wrap">${escHtml(code)}</pre>
+          </div>`;
+      }
+    }
+
+    function renderMilestoneCards() {
+      const container = document.getElementById('milestones-container');
+      container.innerHTML = '';
+      state.milestones.forEach((m, i) => {
+        const locked = i > 0;
+        const div = document.createElement('div');
+        div.id = `mc-${m.id}`;
+        div.className = `card border p-3 transition-all ${locked ? 'milestone-locked' : 'cursor-pointer hover:border-indigo-700'}`;
+        div.setAttribute('data-index', i);
+        if (!locked) div.onclick = () => openMilestone(i);
+        div.innerHTML = `
+          <div class="flex items-center gap-2.5">
+            <span class="text-base" id="mc-icon-${m.id}">${locked ? '🔒' : '◉'}</span>
+            <div class="min-w-0">
+              <div class="text-sm font-medium text-gray-200 truncate">${escHtml(m.title)}</div>
+              <div class="text-xs text-gray-600">Step ${i + 1} of ${state.milestones.length}</div>
+            </div>
+          </div>`;
+        container.appendChild(div);
+      });
+    }
+
+    function openMilestone(index) {
+      if (index >= state.milestones.length) return;
+      state.currentMilestone = index;
+      const m = state.milestones[index];
+
+      document.getElementById('detail-step').textContent = `Step ${index + 1} of ${state.milestones.length}`;
+      document.getElementById('detail-title').textContent = m.title;
+      document.getElementById('detail-description').textContent = m.description;
+      document.getElementById('hint-text').classList.add('hidden');
+      document.getElementById('attempt-input').value = '';
+
+      document.querySelectorAll('[id^="mc-"]').forEach(c => {
+        if (!c.id.includes('icon')) c.classList.remove('milestone-active');
+      });
+      document.getElementById(`mc-${m.id}`)?.classList.add('milestone-active');
+
+      showSection('milestone-detail');
+      document.getElementById('milestone-detail').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+
+    async function getHint() {
+      const attempt = document.getElementById('attempt-input').value.trim();
+      const hintEl = document.getElementById('hint-text');
+
+      if (!attempt) {
+        hintEl.textContent = 'Write your attempt first, then ask for a hint!';
+        hintEl.classList.remove('hidden');
+        return;
+      }
+
+      const btn = document.getElementById('hint-btn');
+      btn.textContent = '...';
+      btn.disabled = true;
+
+      const m = state.milestones[state.currentMilestone];
+      try {
+        const res = await fetch('/api/hint', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            milestone_title: m.title,
+            milestone_desc: m.description,
+            attempt,
+            topic: state.topicTitle,
+          }),
+        });
+        const data = await res.json();
+        hintEl.textContent = '💡 ' + data.hint;
+        hintEl.classList.remove('hidden');
+      } catch (e) {
+        hintEl.textContent = 'Could not load hint. Try again.';
+        hintEl.classList.remove('hidden');
+      } finally {
+        btn.textContent = 'Hint 💡';
+        btn.disabled = false;
+      }
+    }
+
+    function unlockNext() {
+      const m = state.milestones[state.currentMilestone];
+      const card = document.getElementById(`mc-${m.id}`);
+      if (card) {
+        card.classList.remove('milestone-active', 'cursor-pointer', 'hover:border-indigo-700');
+        card.classList.add('milestone-done');
+        card.onclick = null;
+        document.getElementById(`mc-icon-${m.id}`).textContent = '✅';
+      }
+
+      state.completedCount++;
+      updateProgressLabel();
+
+      const next = state.currentMilestone + 1;
+      if (next < state.milestones.length) {
+        const nextM = state.milestones[next];
+        const nextCard = document.getElementById(`mc-${nextM.id}`);
+        if (nextCard) {
+          nextCard.classList.remove('milestone-locked');
+          nextCard.classList.add('cursor-pointer', 'hover:border-indigo-700');
+          nextCard.onclick = () => openMilestone(next);
+          document.getElementById(`mc-icon-${nextM.id}`).textContent = '◉';
+        }
+        openMilestone(next);
+      } else {
+        hideSection('milestone-detail');
+        showSection('teachback-section');
+        document.getElementById('teachback-prompt').textContent = state.teachBackPrompt;
+        document.getElementById('teachback-section').scrollIntoView({ behavior: 'smooth' });
+        setTimeout(() => document.getElementById('teachback-input').focus(), 300);
+      }
+    }
+
+    async function submitTeachBack() {
+      const response = document.getElementById('teachback-input').value.trim();
+      if (!response) return;
+
+      const btn = event.currentTarget || document.querySelector('#teachback-section button');
+
+      try {
+        const res = await fetch('/api/teachback', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            topic: state.topicTitle,
+            teach_back_prompt: state.teachBackPrompt,
+            response,
+          }),
+        });
+        const data = await res.json();
+        const ok = data.correct;
+        const stars = '★'.repeat(data.score || 0) + '☆'.repeat(5 - (data.score || 0));
+
+        const el = document.getElementById('teachback-result');
+        el.innerHTML = `
+          <div class="flex items-start gap-3 p-4 rounded-xl ${ok ? 'bg-green-950/40 border border-green-800/50' : 'bg-orange-950/40 border border-orange-800/50'} fade-in">
+            <span class="text-2xl">${ok ? '🎉' : '🤔'}</span>
+            <div>
+              <div class="font-semibold text-sm ${ok ? 'text-green-300' : 'text-orange-300'}">${ok ? 'Nailed it!' : 'Almost there!'}</div>
+              <div class="text-sm text-gray-300 mt-1 leading-relaxed">${escHtml(data.feedback || '')}</div>
+              <div class="text-xs text-gray-600 mt-2">${stars} ${data.score || 0}/5</div>
+            </div>
+          </div>
+          ${ok ? `<div class="text-center mt-5 p-4">
+            <div class="text-2xl mb-2">🗺 ✨</div>
+            <div class="text-green-400 font-semibold">Topic mastered!</div>
+            <button onclick="resetApp()" class="mt-3 text-sm text-indigo-400 hover:text-indigo-300 underline">Start a new topic →</button>
+          </div>` : ''}`;
+        el.classList.remove('hidden');
+      } catch (_e) {
+        // STG-017: do not log or expose error details
+      }
+    }
+
+    function updateProgressLabel() {
+      document.getElementById('progress-label').textContent = `${state.completedCount} / ${state.milestones.length}`;
+    }
+
+    function setLoading(show, msg = '') {
+      document.getElementById('loading').classList.toggle('hidden', !show);
+      if (msg) document.getElementById('loading-text').textContent = msg;
+    }
+
+    function showSection(id) { document.getElementById(id).classList.remove('hidden'); }
+    function hideSection(id) { document.getElementById(id).classList.add('hidden'); }
+
+    function resetApp() {
+      hideSection('results-section');
+      hideSection('clarification-section');
+      hideSection('milestone-detail');
+      hideSection('teachback-section');
+      document.getElementById('teachback-result').classList.add('hidden');
+      document.getElementById('topic-input').value = '';
+      document.getElementById('image-indicator').classList.add('hidden');
+      document.getElementById('image-upload').value = '';
+      document.getElementById('clarification-answer').value = '';
+      document.querySelectorAll('.preset-card').forEach(c => c.classList.remove('preset-active'));
+      state = { topic:'', imageB64:null, persona:'general', milestones:[], currentMilestone:0, completedCount:0, topicTitle:'', teachBackPrompt:'' };
+    }
+
+    function escHtml(s) {
+      const d = document.createElement('div');
+      d.appendChild(document.createTextNode(s || ''));
+      return d.innerHTML;
+    }
+  </script>
+</body>
+</html>
