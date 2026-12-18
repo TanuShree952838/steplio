@@ -1,0 +1,205 @@
+"""Thin, resilient wrapper around the Gemini API (google-genai SDK).
+
+Responsibilities
+  * one place that talks to Gemini (easy to fake in tests)
+  * JSON-mode output, parsed and validated by a caller-supplied ``parse``
+  * per-attempt timeout, exponential backoff with jitter on transient errors
+  * bounded concurrency so a burst cannot exhaust the instance
+  * tiny in-memory TTL/LRU cache for idempotent repeats
+
+It never logs prompts, image bytes, or the API key. Errors surface as
+``UpstreamError`` with a coarse ``kind``; the HTTP layer maps that to a generic
+message so no upstream detail ever reaches a client.
+"""
+from __future__ import annotations
+
+import asyncio
+import json
+import logging
+import random
+import time
+from collections import OrderedDict
+from typing import Any, Callable, Generic, Optional, TypeVar
+
+import httpx
+from google import genai
+from google.genai import errors as genai_errors
+from google.genai import types
+
+from config import Settings
+
+log = logging.getLogger("stepcheck.gemini")
+
+T = TypeVar("T")
+
+_RETRYABLE_HTTP = {408, 425, 429, 500, 502, 503, 504}
+
+
+class UpstreamError(Exception):
+    """A Gemini failure, reduced to a kind the HTTP layer can map safely."""
+
+    def __init__(self, kind: str):
+        super().__init__(kind)
+        self.kind = kind  # timeout | rate_limited | unavailable | bad_output | blocked
+
+
+class TTLCache(Generic[T]):
+    """Small LRU cache whose entries expire after ``ttl`` seconds."""
+
+    def __init__(self, ttl: float, max_entries: int, clock: Callable[[], float] = time.monotonic):
+        self._ttl, self._max, self._clock = ttl, max_entries, clock
+        self._data: "OrderedDict[str, tuple[float, T]]" = OrderedDict()
+
+    def get(self, key: str) -> Optional[T]:
+        item = self._data.get(key)
+        if item is None:
+            return None
+        expires, value = item
+        if expires < self._clock():
+            del self._data[key]
+            return None
+        self._data.move_to_end(key)
+        return value
+
+    def set(self, key: str, value: T) -> None:
+        if self._ttl <= 0 or self._max <= 0:
+            return
+        self._data[key] = (self._clock() + self._ttl, value)
+        self._data.move_to_end(key)
+        while len(self._data) > self._max:
+            self._data.popitem(last=False)
+
+    def __len__(self) -> int:
+        return len(self._data)
+
+
+def _strip_fences(raw: str) -> str:
+    text = raw.strip()
+    if text.startswith("```"):
+        text = "\n".join(text.split("\n")[1:])
+    if text.endswith("```"):
+        text = "\n".join(text.split("\n")[:-1])
+    return text.strip()
+
+
+def parse_json_object(raw: str) -> Any:
+    """Parse JSON even if the model wrapped it in fences or chatter."""
+    text = _strip_fences(raw)
+    try:
+        return json.loads(text)
+    except json.JSONDecodeError:
+        start, end = text.find("{"), text.rfind("}") + 1
+        if start >= 0 and end > start:
+            return json.loads(text[start:end])
+        raise
+
+
+class GeminiClient:
+    def __init__(self, settings: Settings, client: Any | None = None):
+        self._s = settings
+        self._client = client or genai.Client(
+            api_key=settings.gemini_api_key,
+            http_options=types.HttpOptions(timeout=int(settings.gemini_timeout_s * 1000)),
+        )
+        self._sem: asyncio.Semaphore | None = None  # created lazily, inside the running loop
+        self._cache: TTLCache[Any] = TTLCache(settings.cache_ttl_s, settings.cache_max_entries)
+
+    # -- public ------------------------------------------------------------
+    async def generate(
+        self,
+        *,
+        system: str,
+        user: str,
+        parse: Callable[[Any], T],
+        image: tuple[bytes, str] | None = None,
+        cache_key: str | None = None,
+        label: str = "call",
+    ) -> T:
+        """Call Gemini in JSON mode and return ``parse(json)``.
+
+        ``parse`` must raise ``ValueError`` (``pydantic.ValidationError`` is one)
+        for unusable output; that counts as a failed attempt and is retried.
+        """
+        if cache_key:
+            hit = self._cache.get(cache_key)
+            if hit is not None:
+                log.info("gemini_cache_hit label=%s", label)
+                return hit.model_copy(deep=True) if hasattr(hit, "model_copy") else hit
+
+        contents: list[Any] = [user]
+        if image:
+            contents.append(types.Part.from_bytes(data=image[0], mime_type=image[1]))
+        config = types.GenerateContentConfig(
+            system_instruction=system,
+            response_mime_type="application/json",
+            temperature=self._s.gemini_temperature,
+            max_output_tokens=self._s.gemini_max_output_tokens,
+        )
+
+        last_kind = "unavailable"
+        attempts = self._s.gemini_max_retries + 1
+        for attempt in range(1, attempts + 1):
+            started = time.monotonic()
+            try:
+                async with self._semaphore():
+                    response = await asyncio.wait_for(
+                        self._client.aio.models.generate_content(
+                            model=self._s.gemini_model, contents=contents, config=config
+                        ),
+                        timeout=self._s.gemini_timeout_s + 2,
+                    )
+                result = self._extract(response, parse)
+                log.info("gemini_ok label=%s attempt=%d ms=%d", label, attempt,
+                         (time.monotonic() - started) * 1000)
+                if cache_key:
+                    self._cache.set(cache_key, result)
+                return result
+            except UpstreamError as exc:
+                last_kind = exc.kind
+                retryable = exc.kind in ("bad_output", "timeout", "rate_limited", "unavailable")
+            except (asyncio.TimeoutError, httpx.TimeoutException):
+                last_kind, retryable = "timeout", True
+            except genai_errors.APIError as exc:
+                code = getattr(exc, "code", None)
+                last_kind = "rate_limited" if code == 429 else "unavailable"
+                retryable = code in _RETRYABLE_HTTP
+            except httpx.TransportError:
+                last_kind, retryable = "unavailable", True
+            except Exception:  # SDK surprises must not leak
+                log.exception("gemini_unexpected label=%s", label)
+                last_kind, retryable = "unavailable", False
+
+            log.warning("gemini_fail label=%s attempt=%d/%d kind=%s ms=%d", label, attempt,
+                        attempts, last_kind, (time.monotonic() - started) * 1000)
+            if not retryable or attempt == attempts:
+                break
+            await asyncio.sleep(self._backoff(attempt))
+        raise UpstreamError(last_kind)
+
+    # -- internals ---------------------------------------------------------
+    def _semaphore(self) -> asyncio.Semaphore:
+        if self._sem is None:
+            self._sem = asyncio.Semaphore(self._s.gemini_max_concurrency)
+        return self._sem
+
+    def _backoff(self, attempt: int) -> float:
+        base = min(self._s.gemini_backoff_max_s, self._s.gemini_backoff_base_s * 2 ** (attempt - 1))
+        return base * (0.5 + random.random() / 2)  # jitter: 50-100% of base
+
+    @staticmethod
+    def _extract(response: Any, parse: Callable[[Any], T]) -> T:
+        feedback = getattr(response, "prompt_feedback", None)
+        if feedback is not None and getattr(feedback, "block_reason", None):
+            raise UpstreamError("blocked")
+        try:
+            text = response.text
+        except Exception:
+            text = None
+        if not text:
+            candidates = getattr(response, "candidates", None) or []
+            reason = str(getattr(candidates[0], "finish_reason", "")) if candidates else ""
+            raise UpstreamError("blocked" if "SAFETY" in reason or "PROHIBITED" in reason else "bad_output")
+        try:
+            return parse(parse_json_object(text))
+        except (ValueError, TypeError, KeyError):  # JSONDecodeError and ValidationError are ValueErrors
+            raise UpstreamError("bad_output") from None
