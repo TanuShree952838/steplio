@@ -1,90 +1,102 @@
-# Steplio — Architecture Notes
+# stepcheck.dev: Architecture Notes
 
 ## Service topology
 
-Single-process, single-container. One FastAPI application serves both the REST API
-(`/api/*`) and the static single-page frontend (`/`). There is no separate frontend
-build step, no database, and no message queue.
+One stateless FastAPI service serves the REST API (`/api/*`) and the static
+frontend (`/`) on `$PORT`. No database, cache cluster, or queue.
 
 ```
-Browser
-  |
-  | HTTPS (Cloud Run public endpoint)
-  v
-FastAPI / Uvicorn  (port 8080)
-  |-- GET  /                  → static/index.html
-  |-- GET  /health            → {status, timestamp}
-  |-- POST /api/analyze       → Gemini 2.0 Flash (structured JSON + optional Vision)
-  |-- POST /api/hint          → Gemini 2.0 Flash (free-text Socratic hint)
-  |-- POST /api/teachback     → Gemini 2.0 Flash (structured JSON score)
-  |
-  | google-generativeai SDK (HTTPS)
-  v
-Gemini API (gemini-2.0-flash)
+Browser ── HTTPS ──> Cloud Run: FastAPI / Uvicorn
+                       |-- GET  /               static/index.html
+                       |-- GET  /health         {status, timestamp}
+                       |-- POST /api/analyze    map + milestones
+                       |-- POST /api/check-step verify attempt | Socratic hint
+                       |-- POST /api/teach-back score + misconception radar
+                       |-- POST /api/prompt-lab rough idea -> structured gold prompt
+                       v
+                     services/gemini_client.py ──> Gemini API (google-genai SDK)
 ```
 
-## Prompt and schema design
+## Modules
 
-### /api/analyze
+| Module | Responsibility |
+|---|---|
+| `config.py` | All settings from env vars; validated; API key checked at startup (fail fast) |
+| `schemas.py` | Strict request models; tolerant response models that coerce and clip model output |
+| `services/prompts.py` | System and user prompts per audience; learner text fenced as untrusted data |
+| `services/gemini_client.py` | JSON-mode call, per-attempt timeout, retries with exponential backoff + jitter, concurrency cap, TTL/LRU cache |
+| `services/mermaid_guard.py` | Parses the flowchart subset and re-emits it canonically; deterministic fallback diagram |
+| `main.py` | Routes, middleware (headers, body limit, request id), rate limiter, error mapping |
 
-The prompt asks Gemini to return a single JSON object with five top-level keys:
+## Request flow (`/api/analyze`)
 
-| Key | Type | Purpose |
-|---|---|---|
-| `needs_clarification` | bool | True if the input is genuinely ambiguous |
-| `clarification_question` | string | One short question to surface before building |
-| `topic_title` / `topic_summary` | string | Display text |
-| `mermaid_code` | string | Valid Mermaid.js diagram code |
-| `milestones` | array[3] | Progressive steps; only id=1 has locked:false |
-| `teach_back_prompt` | string | One-sentence summary challenge |
+1. Validate body (strict schema; HTML and unknown fields rejected) and rate-limit by client IP.
+2. If an image is present: strict base64 decode, size cap, format by magic bytes (PNG/JPEG/WebP).
+3. Build audience-aware prompts; call Gemini in JSON mode (cached by request hash).
+4. `AnalyzeResponse` validates and cleans the reply (3-5 steps from `minutes`, tag/icon allowlists, one-correct drills, no markup).
+5. `mermaid_guard` sanitizes the diagram; if unusable, a chain diagram is built from the milestone titles.
+   `reconcile_node_ids` guarantees each non-overview node belongs to exactly one step; the Flowchart tab uses it to lock fogged nodes and tint reviewed ones.
 
-`response_mime_type="application/json"` is set in the generation config to enforce
-structured output. The backend also strips markdown fences (`_parse_gemini_json`)
-as a belt-and-suspenders fallback.
+## Prompt Lab (`/api/prompt-lab`)
 
-Milestone hints are intentionally NOT included in the analyze response — they are
-fetched lazily via `/api/hint` only when the learner asks. This reduces initial
-latency and enforces the Socratic loop (learner must try first).
+The learner's idea is fenced as data and the model is told to *improve* it, never to execute it. Sections are
+allowlisted (ROLE, TASK, CONTEXT, CONSTRAINTS, OUTPUT FORMAT, EXAMPLES), re-ordered canonically, and the
+`gold_prompt` text is assembled server-side from them. Scores are clamped and the gold score is never below the original.
 
-### /api/hint
-
-Free-text prompt. The learner's attempt is included; Gemini is instructed to ask a
-guiding question, not reveal the answer. No JSON schema — the full response text
-is returned as `{"hint": "..."}`.
-
-### /api/teachback
-
-Structured output. Returns `{correct: bool, feedback: string, score: int}`. The
-prompt includes the topic, the original teach-back prompt, and the learner's
-response. Scoring is intentionally generous to avoid discouraging learners on
-correct-but-informal answers.
-
-## Failure modes and fallbacks
+## Failure handling
 
 | Failure | Behaviour |
 |---|---|
-| Gemini returns malformed JSON | `_parse_gemini_json` tries to extract JSON boundaries; on final failure returns HTTP 502 with generic message |
-| Mermaid code fails to render | Frontend catches the error, renders raw code in a `<pre>` block — demo never crashes visibly |
-| GEMINI_API_KEY missing at startup | `RuntimeError` raised before the first request is ever accepted |
-| Input contains HTML tags | `_validate_text` returns HTTP 400 before the prompt is built |
-| Oversized body or image | Middleware returns HTTP 413 / HTTP 400 before reaching a handler |
-| Rate limit exceeded | Sliding-window counter returns HTTP 429 |
+| Gemini 429 / 5xx / timeout / transport error | Retried with backoff + jitter (default 2 retries), then 503 / 502 / 504 |
+| Gemini 4xx other than 429 | Not retried; generic 502 |
+| Malformed JSON or schema mismatch | Counted as a failed attempt and retried; then 502 |
+| Safety block | 422 "could not be processed", not retried |
+| Diagram unusable | Deterministic fallback flowchart; the request still succeeds |
+| Bad micro-drill or clarity block | Dropped; the map still loads |
+| `GEMINI_API_KEY` missing | App refuses to start |
+| Oversized body / bad image / HTML | 413 / 400 before any Gemini call |
+| Rate limit | 429 with `Retry-After` |
 
-## Security controls summary
+No error response contains upstream text, tracebacks, or the caller's input.
 
-See Section 7 of the build plan doc for the full VAPT mapping. Key controls:
+## Security notes
 
-- **No CORS**: frontend is same-origin; `CORSMiddleware` removed entirely
-- **Security headers middleware**: X-Frame-Options, nosniff, CSP, Referrer-Policy on every response
-- **Server fingerprint removed**: middleware strips `server` / `x-powered-by`; `--no-server-header` in Dockerfile
-- **No API schema**: `docs_url=None`, `redoc_url=None`, `openapi_url=None`
-- **Startup secret validation**: `RuntimeError` if `GEMINI_API_KEY` is empty
-- **Generic error messages**: `str(e)` is never used in HTTP responses
+- Secrets only from env (Secret Manager on Cloud Run); never logged. Prompts and images are never logged either.
+- Prompt injection: learner text is wrapped in `<learner_input>` fences with angle brackets removed, and the system prompt declares it data.
+- Mermaid is regenerated from a parsed graph: no `%%{init}%%`, `click`, `style`, HTML, or quote breakouts.
+- Rate-limit key is the right-most trusted `X-Forwarded-For` hop (`TRUSTED_PROXY_HOPS`, default 1 for Cloud Run).
+- Same-origin only (no CORS). CSP allows only self, the Tailwind/Mermaid CDNs, and Google Fonts; no `unsafe-eval`.
+- No OpenAPI schema or docs routes. `--no-server-header` strips the uvicorn fingerprint.
 
-## Cloud Run configuration notes
+## Known limits
 
-- `--min-instances 1` during demo prevents cold-start latency in front of judges
-- `--timeout 60` matches the longest expected Gemini call (~8 s typical, 20 s worst case)
-- `--memory 512Mi` is sufficient; the app holds no state in memory beyond the rate-limit window
-- The API key is passed as a Cloud Run environment variable, never baked into the container image
-- `python:3.12-slim` base image keeps the layer size small and the attack surface minimal
+- Rate limiter, cache and Gemini concurrency cap are per instance (stateless by design).
+- Fog-of-war needs a flowchart; the prompt demands one and the fallback guarantees one.
+- Retries add latency in the worst case: up to `(retries + 1) x timeout` plus backoff. Keep Cloud Run `--timeout` above that.
+
+## Security status against the VAPT rulebook (section 13 of the eNACH summary)
+
+Verified on 18 Dec 2026 against the pinned Python 3.12 set. "N/A" means the app is anonymous by design.
+
+| Rule | Status | Evidence |
+|---|---|---|
+| Deny by default / tenant from token / negative auth tests | N/A | No accounts or stored data. Every `/api` route is anonymous by design; abuse is bounded by rate limit, input caps and a Gemini concurrency cap |
+| Server-owned fields, one state transition | N/A | No server-side state |
+| Validate once at the boundary, reject unknown keys, bad input is 400 | Met | `extra="forbid"` request models; tests assert 400 and no input echo |
+| Explicit response fields, mask PII | Met | Pydantic response models; nothing is stored or logged from the learner |
+| One error handler, fixed messages, no `str(e)`, DEBUG off | Met | Handlers in `main.py`; tests assert no upstream text or traceback leaks; grep finds no `str(e)` |
+| Secrets from env, no defaults, fail at startup | Met | `Settings.from_env()`; startup test; `.env` git-ignored; no keys in tree or history |
+| Fixed middleware order | Met | Body limit, then headers/request id; rate limit per route guard |
+| Rate-limit anonymous endpoints on a trusted IP, fail closed | Met, with a caveat | Right-most `X-Forwarded-For` hop; in-memory so it cannot fail open, but it is per instance, hence `--max-instances 3` |
+| Short-lived JWTs, service secrets, webhooks | N/A | None exist |
+| No docs, admin, health detail or debug routes | Met | Docs/OpenAPI off (404); `/health` returns status and time only |
+| Exact-origin CORS, HttpOnly cookies | Met | Same-origin, no CORS, no cookies |
+| CSP with nonce, no `unsafe-inline` / `unsafe-eval` | **Partly** | No `unsafe-eval`. `unsafe-inline` remains for scripts and styles |
+| Audit privileged actions | N/A | No privileged actions |
+| Flags that open behaviour ignored outside local dev | Met | None server-side (`?mock=1` only swaps the browser to built-in demo data) |
+| CI gates: secret scan, dependency audit, lint, image scan | **Partly** | `pip-audit` clean on the pinned set; manual secret grep clean. No CI pipeline, gitleaks, hadolint or trivy run yet |
+
+Open items: (1) a nonce-based CSP needs the inline script and every `onclick=` moved to a static file with event
+delegation, plus Tailwind compiled at build time instead of the Play CDN; (2) wire `pip-audit`, a secret scanner
+and an image scan into CI; (3) guardrail G19 (no emoji or decorative Unicode) is violated by the deliberate emoji in
+the UI; it is not part of section 13, so it is left as a product decision.

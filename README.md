@@ -1,6 +1,6 @@
 # Steplio — Visual Step-by-Step Learning Sandbox
 
-> Any topic. Any learner. One browser tab. No paywall. No answer spoilers. Powered by Gemini 2.0 Flash.
+> Any topic. Any learner. One browser tab. No paywall. No answer spoilers. Powered by Gemini.
 
 **Live demo:** `<CLOUD_RUN_URL>`
 
@@ -39,18 +39,18 @@ flowchart TD
     B -->|"Clear"| C["/api/analyze"]
     B -->|"Ambiguous"| D["Clarification\nQuestion"]
     D --> E["User Answers"] --> C
-    C --> F["Gemini 2.0 Flash\nStructured JSON output"]
+    C --> F["Gemini\nStructured JSON output"]
     F --> G["Mermaid Diagram\nRendered in Browser"]
     F --> H["3 Locked\nMilestone Cards"]
     H --> I["Milestone 1 Open"]
     I --> J{"Learner\nAttempts"}
-    J --> K["/api/hint\nSocratic Q only"]
+    J --> K["/api/check-step\nVerify or Socratic hint"]
     K --> J
     J --> L["Got It — Unlock Next"]
     L --> M{"All 3\nDone?"}
     M -->|"No"| I
     M -->|"Yes"| N["Teach It Back\nCard"]
-    N --> O["/api/teachback\nScore + Feedback"]
+    N --> O["/api/teach-back\nScore + misconception radar"]
     O --> P["1-5 Stars\nCelebration State"]
     style F fill:#1a73e8,color:#fff
     style C fill:#1a73e8,color:#fff
@@ -77,17 +77,20 @@ flowchart TD
 ## Project Structure
 
 ```
-steplio/
-├── main.py              # FastAPI app — all endpoints, middleware, security controls
-├── requirements.txt     # fastapi, uvicorn[standard], google-generativeai, python-multipart
-├── Dockerfile           # python:3.12-slim, --no-server-header
-├── .env.example         # Copy to .env and fill GEMINI_API_KEY
-├── .gitignore
-├── LICENSE              # MIT
-├── README.md
-├── ARCHITECTURE.md      # Prompt design, failure modes, security notes
-└── static/
-    └── index.html       # Single-page app — Tailwind CDN + Mermaid.js CDN + vanilla JS
+stepcheck/
+├── config.py              # Env-driven settings (model, timeouts, retries, limits)
+├── schemas.py             # Pydantic v2 request/response contracts (strict in, tolerant out)
+├── services/
+│   ├── gemini_client.py   # Gemini wrapper: JSON mode, timeout, backoff+jitter, TTL cache
+│   ├── prompts.py         # Audience-aware Socratic + Mermaid prompt builders
+│   └── mermaid_guard.py   # Parses and re-emits Mermaid in a safe canonical form
+├── main.py                # FastAPI app: routes, middleware, health, static serving
+├── static/index.html      # Single-page app (live mode; add ?mock=1 for the offline demo)
+├── tests/                 # pytest suite (fake Gemini, no network or key needed)
+├── requirements.txt       # Pinned runtime deps
+├── requirements-dev.txt   # + pytest
+├── Dockerfile             # Multi-stage, slim, non-root, honours $PORT
+└── .env.example           # Every supported env var, documented
 ```
 
 ---
@@ -99,12 +102,13 @@ steplio/
 git clone https://github.com/TanuShree952838/steplio.git
 cd steplio
 
-# 2. Create virtual environment
-python3 -m venv .venv
+# 2. Create virtual environment (Python 3.12, matching the Docker image)
+python3.12 -m venv .venv
 source .venv/bin/activate        # Windows: .venv\Scripts\activate
 
 # 3. Install dependencies
-pip install -r requirements.txt
+pip install -r requirements-dev.txt
+pytest -q                         # 50+ tests, no API key needed
 
 # 4. Configure secret
 cp .env.example .env
@@ -112,7 +116,7 @@ cp .env.example .env
 
 # 5. Run
 export GEMINI_API_KEY=$(grep GEMINI_API_KEY .env | cut -d= -f2)
-uvicorn main:app --reload --port 8080
+uvicorn main:app --reload --port 8080   # set TRUSTED_PROXY_HOPS=0 locally
 
 # 6. Open
 open http://localhost:8080
@@ -133,13 +137,14 @@ gcloud run deploy steplio \
   --platform managed \
   --region us-central1 \
   --allow-unauthenticated \
-  --set-env-vars "GEMINI_API_KEY=your_key_here" \
+  --set-secrets "GEMINI_API_KEY=gemini-api-key:latest" \
   --memory 512Mi \
-  --timeout 60 \
-  --min-instances 1
+  --timeout 120 \
+  --min-instances 1 \
+  --max-instances 3
 ```
 
-The command returns a live `.run.app` URL. `--min-instances 1` eliminates cold-start latency during demos.
+Store the key once with `gcloud secrets create gemini-api-key --data-file=-` and grant the Cloud Run service account `Secret Accessor`. `--max-instances` matters: the rate limiter, cache and concurrency cap are per instance, so the cap bounds total Gemini spend. The command returns a live `.run.app` URL. `--min-instances 1` eliminates cold-start latency during demos.
 
 ---
 
@@ -149,9 +154,12 @@ The command returns a live `.run.app` URL. `--min-instances 1` eliminates cold-s
 |---|---|---|
 | `/` | GET | Serves the single-page frontend |
 | `/health` | GET | Returns `{status, timestamp}` — no internals exposed |
-| `/api/analyze` | POST | Main endpoint: topic → Mermaid diagram + 3 milestones |
-| `/api/hint` | POST | Per-milestone Socratic hint (never reveals the answer) |
-| `/api/teachback` | POST | Scores a one-sentence teach-back response (1–5 stars) |
+| `/api/analyze` | POST | Topic (text and/or image) + `minutes` (5/15/30 → 3/4/5 steps) + `depth` → storyboard steps (`tag`, `icon`, `goal`, `hint`, `drill`) and a sanitized technical diagram |
+| `/api/check-step` | POST | Judge a milestone attempt, or with `request_hint: true` return a Socratic hint |
+| `/api/teach-back` | POST | Score the final sentence and return the per-step misconception radar |
+| `/api/prompt-lab` | POST | Upgrade a rough idea into a structured "gold" prompt (sections, scores, weaknesses) |
+
+Errors are generic by design: `400` invalid input, `413` too large, `422` content blocked, `429` rate limited, `502/503/504` AI unavailable, bad or slow.
 
 ---
 
@@ -171,8 +179,9 @@ The command returns a live `.run.app` URL. `--min-instances 1` eliminates cold-s
 - No wildcard CORS (frontend is same-origin)
 - Security headers on every response (X-Frame-Options, CSP, nosniff, Referrer-Policy)
 - Server fingerprint stripped (`server` header removed)
-- Rate limiting: 15 requests / 60 s / IP
-- Input sanitisation: HTML tags rejected (HTTP 400), body size limited (HTTP 413)
+- Rate limiting: 30 requests / 60 s / IP, keyed on the proxy-appended (right-most) `X-Forwarded-For` entry so it cannot be spoofed
+- Input sanitisation: strict schemas reject HTML and unknown fields (HTTP 400); images are decoded and type-checked by magic bytes; model output is clipped and stripped of markup; Mermaid is re-emitted from a parsed graph (no directives, `click`, or HTML)
+- Learner text is fenced as data in prompts; logs never contain prompts, images, or keys
 - OpenAPI schema disabled in all environments
 
 See [ARCHITECTURE.md](ARCHITECTURE.md) for the full security notes.
@@ -183,4 +192,4 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) for the full security notes.
 
 Gemini 4 Sprints — Google DeepMind & Google Cloud (18 Dec 2026)
 
-**Stack:** Python · FastAPI · Gemini 2.0 Flash · Mermaid.js · Tailwind CSS · Google Cloud Run
+**Stack:** Python · FastAPI · Gemini · Mermaid.js · Tailwind CSS · Google Cloud Run

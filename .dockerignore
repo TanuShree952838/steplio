@@ -1,0 +1,11 @@
+.git
+.venv
+.env
+.env.*
+!.env.example
+__pycache__
+*.pyc
+tests
+requirements-dev.txt
+*.md
+.pytest_cache
