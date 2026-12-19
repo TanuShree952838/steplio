@@ -1,4 +1,4 @@
-"""Centralized, environment-driven settings for stepcheck.dev.
+"""Centralized, environment-driven settings for Steplio.
 
 Everything tunable lives here and is read from environment variables. Nothing
 is read at import time, so tests can import the app without credentials; the
@@ -50,12 +50,12 @@ class Settings:
 
     # --- model & upstream behaviour ---------------------------------------
     gemini_model: str = "gemini-2.5-flash"
-    gemini_timeout_s: float = 25.0       # per attempt
+    gemini_timeout_s: float = 45.0       # per attempt (a full lesson is a long reply)
     gemini_max_retries: int = 2          # retries after the first attempt
     gemini_backoff_base_s: float = 0.6   # 0.6s, 1.2s, ... plus jitter
     gemini_backoff_max_s: float = 4.0
     gemini_temperature: float = 0.4
-    gemini_max_output_tokens: int = 4096
+    gemini_max_output_tokens: int = 10240     # lessons carry an article, a scenario, theory/practice, a check, flow and 3 hints per step
     gemini_max_concurrency: int = 8      # in-flight Gemini calls per instance
     gemini_light_thinking_budget: int = 0   # hints, checks and prompt scoring need no hidden reasoning; -1 = model default
     gemini_daily_limit: int = 100        # billed Gemini calls per UTC day, across instances when state is shared

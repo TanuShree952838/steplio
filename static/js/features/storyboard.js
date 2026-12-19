@@ -37,7 +37,7 @@ function renderStoryboard() {
           ${STORYBOARD_SVGS.lightbulb}
           <div>
             <p class="text-xs font-bold text-m3-text">Step ${idx + 1} hidden until unlocked</p>
-            <p class="text-xs text-m3-muted">Complete the active step on the right to reveal this visual card.</p>
+            <p class="text-xs text-m3-muted">Finish the current step to reveal this card.</p>
           </div>
         </div>
         <div class="absolute inset-0 flex items-center justify-center bg-m3-bg/40">
@@ -168,15 +168,16 @@ async function renderDynamicMermaid() {
 
 function setCanvasView(view) {
   state.canvasView = view;
-  const panes = { storyboard: 'storyboard-pane', mermaid: 'mermaid-pane', deeper: 'deeper-pane' };
-  const buttons = { storyboard: 'view-storyboard-btn', mermaid: 'view-mermaid-btn', deeper: 'view-deeper-btn' };
+  const panes = { lesson: 'lesson-pane', storyboard: 'storyboard-pane', mermaid: 'mermaid-pane', deeper: 'deeper-pane' };
+  const buttons = { lesson: 'view-lesson-btn', storyboard: 'view-storyboard-btn', mermaid: 'view-mermaid-btn', deeper: 'view-deeper-btn' };
   Object.keys(panes).forEach((k) => {
     document.getElementById(panes[k]).classList.toggle('hidden', k !== view);
     document.getElementById(buttons[k]).className = k === view
       ? 'px-3 py-1 rounded-full text-xs font-semibold bg-m3-surface text-m3-blue shadow-sm'
       : 'px-3 py-1 rounded-full text-xs font-medium text-m3-muted hover:text-m3-text';
   });
-  document.getElementById('storyboard-legend').classList.toggle('hidden', view === 'deeper');
+  document.getElementById('storyboard-legend').classList.toggle('hidden', view === 'deeper' || view === 'lesson');
+  document.getElementById('teachback-card').classList.toggle('hidden', !(state.summaryOpen && view === 'lesson'));
   if (view === 'deeper') ensureResources();
 }
 

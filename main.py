@@ -1,4 +1,4 @@
-"""stepcheck.dev: visual step-by-step learning sandbox.
+"""Steplio: visual step-by-step learning sandbox.
 
 One FastAPI service on ``$PORT`` that serves both the REST API (``/api/*``) and
 the static single-page frontend, so there is no CORS and nothing else to deploy.
@@ -17,6 +17,7 @@ from __future__ import annotations
 import base64
 import binascii
 import hashlib
+import inspect
 import json
 import logging
 import re
@@ -120,7 +121,7 @@ def decode_image(b64: str, max_bytes: int) -> tuple[bytes, str]:
     raise HTTPException(status_code=400, detail="Unsupported image format")
 
 
-CACHE_VERSION = "v2"      # bump when prompts or response shapes change so shared entries are not reused
+CACHE_VERSION = "v6"      # bump when prompts or response shapes change so shared entries are not reused
 
 
 def _key(kind: str, *parts: str) -> str:
@@ -215,7 +216,7 @@ def create_app(settings: Optional[Settings] = None, gemini: Optional[GeminiClien
         yield
 
     # No OpenAPI schema or interactive docs in any environment.
-    app = FastAPI(title="stepcheck", docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
+    app = FastAPI(title="Steplio", docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
 
     # ---- middleware (last added = outermost) -----------------------------
     @app.middleware("http")
@@ -271,7 +272,7 @@ def create_app(settings: Optional[Settings] = None, gemini: Optional[GeminiClien
             "blocked": (422, "That content could not be processed. Try rephrasing."),
             "bad_output": (502, "The AI returned an unusable answer. Please try again."),
             "misconfigured": (503, "The AI service is not set up correctly on this server."),
-            "capacity": (503, "stepcheck has reached its AI limit for now. Sample lessons still work. It resets tomorrow."),
+            "capacity": (503, "Steplio has reached its AI limit for now. Sample lessons still work. It resets tomorrow."),
             "capacity_resources": (503, "Resource suggestions are at capacity for today. Try again tomorrow."),
         }
         status, detail = table.get(exc.kind, (502, "The AI service is unavailable. Please try again."))
@@ -316,7 +317,8 @@ def create_app(settings: Optional[Settings] = None, gemini: Optional[GeminiClien
         if not await request.app.state.store.take_daily("tts", s.tts_daily_limit):
             raise HTTPException(status_code=503, detail="Voice is at capacity for today", headers={"Retry-After": "3600"})
         try:
-            audio, content_type = await provider.synthesize(req.text, req.lang, req.speed)
+            extra = {"pitch": req.pitch} if "pitch" in inspect.signature(provider.synthesize).parameters else {}
+            audio, content_type = await provider.synthesize(req.text, req.lang, req.speed, **extra)
         except Exception:
             log.exception("tts_failed")
             raise HTTPException(status_code=502, detail="Voice is unavailable right now")
@@ -409,7 +411,7 @@ def create_app(settings: Optional[Settings] = None, gemini: Optional[GeminiClien
             return {"hint": hint.hint}
         if not req.attempt:
             raise HTTPException(status_code=400, detail="An attempt is required")
-        key = _key("check", schemas.resolve_depth(req.depth, req.audience), req.topic, str(req.milestone_id), req.milestone_goal, req.attempt)
+        key = _key("check", schemas.resolve_depth(req.depth, req.audience), req.topic, str(req.milestone_id), req.milestone_goal, req.reference, req.attempt)
         result = await ai.generate(system=system, user=user, parse=schemas.parse_check_step,
                                    cache_key=key, label="check", light=True)
         return result.model_dump(exclude={"hint"}, exclude_none=True)

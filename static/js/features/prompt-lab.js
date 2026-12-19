@@ -168,12 +168,18 @@ function buildMockPromptUpgrade(p) {
     weaknesses,
     sections,
     gold_prompt: sections.map((s) => `${s.tag}\n${s.body}`).join('\n\n'),
+    ai_plan: {
+      steps: ['Name the weak spots in your rough idea (no role, no format, no limits).', `Give the AI a role (${p.role}) so it answers from one point of view.`, 'State the task and the context in separate, labelled sections.', `Fix the output (${p.format}) and add guardrails so the answer is easy to check.`],
+      tradeoff: 'A labelled, sectioned prompt is longer than a one-liner, but each section can be checked and reused. A loose one-liner is quicker to write and far less predictable.',
+      pitch_30s: 'I turned a vague request into labelled sections: who the AI is, what to do, the limits and the format. That makes the answer predictable, and I can change one section without rewriting everything.',
+    },
   };
 }
 
 function renderPromptLabResult() {
   const r = state.promptLab.result;
   if (!r) return;
+  renderAiPlan('prompt');
   document.getElementById('pl-score-before').textContent = `${r.garbage_score}/100`;
   document.getElementById('pl-score-after').textContent = `${r.gold_score}/100`;
   document.getElementById('pl-score-bar').style.width = `${r.gold_score}%`;

@@ -1,146 +1,7 @@
-/* Step coach: per-step checks, hints, micro-drills and teach-back. */
+/* Quick-check answers, progress and the final teach-back. The lesson stage itself lives in lesson.js. */
 // -----------------------------------------------------------------------
-// 10. STEP COACH & TEACH-BACK
+// 10. QUICK CHECK, PROGRESS & TEACH-BACK
 // -----------------------------------------------------------------------
-function renderMilestones() {
-  const container = document.getElementById('milestones-container');
-  const steps = state.analysis?.steps || [];
-  container.innerHTML = '';
-
-  steps.forEach((step, idx) => {
-    const isDone = state.completedNodes[idx];
-    const isActive = idx === state.currentNodeIdx && !isDone;
-    const card = document.createElement('div');
-
-    card.className = isActive
-      ? 'rounded-2xl border border-m3-blue bg-m3-surface shadow-m3-md'
-      : isDone
-      ? 'rounded-2xl border border-m3-green/35 bg-m3-surface'
-      : 'rounded-2xl border border-m3-border bg-m3-surface opacity-60';
-
-    const header = `
-      <div class="px-4 py-3 flex items-center justify-between gap-2">
-        <div class="flex items-center gap-2.5 min-w-0">
-          ${
-            isDone
-              ? '<span class="w-6 h-6 rounded-full bg-m3-greenSoft text-m3-green inline-flex items-center justify-center shrink-0"><span class="material-symbols-outlined icon-filled text-[16px]">check_circle</span></span>'
-              : isActive
-              ? `<span class="w-6 h-6 rounded-full bg-m3-blue text-white font-mono text-xs font-bold inline-flex items-center justify-center shrink-0">${idx + 1}</span>`
-              : '<span class="w-6 h-6 rounded-full bg-m3-bg border border-m3-border text-m3-muted inline-flex items-center justify-center shrink-0"><span class="material-symbols-outlined text-[14px]">lock</span></span>'
-          }
-          <h3 class="font-display text-xs sm:text-sm font-bold text-m3-text truncate">${escapeHtml(step.title)}</h3>
-        </div>
-      </div>
-    `;
-
-    if (!isActive) {
-      card.innerHTML = header;
-      container.appendChild(card);
-      return;
-    }
-
-    const hintBox = state.hintsShown[idx]
-      ? `<div class="p-3 rounded-xl bg-m3-amberSoft border border-m3-amber/35 text-xs text-m3-text"><strong class="text-m3-amberText">Hint:</strong> ${escapeHtml(state.hintsShown[idx])}</div>`
-      : '';
-
-    const fb = state.stepFeedback[idx];
-    const fbBox = fb
-      ? `<div class="p-2.5 rounded-xl text-xs ${fb.passed ? 'bg-m3-greenSoft text-m3-green' : 'bg-m3-redSoft text-m3-red'}">${escapeHtml(fb.message)}</div>`
-      : '';
-
-    const drill = step.drill;
-    const drillBox = state.microDrillVisible[idx] && drill
-      ? `
-        <div class="p-3 rounded-xl bg-m3-blueSoft/60 border border-m3-blue/25 space-y-2">
-          <p class="text-[11px] font-bold uppercase text-m3-blue">⚡ 30-Sec Quick Check</p>
-          <p class="text-xs font-medium text-m3-text">${escapeHtml(drill.q)}</p>
-          <div class="space-y-1.5">
-            ${drill.opts.map((o, oi) => `<button type="button" data-action="answerMicroDrill" data-args="[${idx},${oi}]" class="w-full text-left px-3 py-1.5 rounded-lg text-xs bg-m3-surface border border-m3-border hover:border-m3-blue">${escapeHtml(o.l)}</button>`).join('')}
-          </div>
-          <div id="drill-fb-${idx}" class="hidden text-xs"></div>
-        </div>
-      `
-      : '';
-
-    card.innerHTML = `
-      ${header}
-      <div class="px-4 pb-4 pt-2 border-t border-m3-border/70 space-y-3">
-        <p class="text-xs text-m3-muted"><strong class="text-m3-text">Goal:</strong> ${escapeHtml(step.goal)}</p>
-        <textarea
-          rows="3"
-          maxlength="1000"
-          data-on-input="setAttempt" data-args="[${idx}]"
-          placeholder="Write your attempt or reasoning..."
-          class="w-full px-3 py-2 rounded-xl text-xs sm:text-sm bg-m3-bg border border-m3-border focus:outline-none focus:border-m3-blue focus:bg-m3-surface resize-none"
-        >${escapeHtml(state.attempts[idx] || '')}</textarea>
-        ${hintBox}
-        ${fbBox}
-        ${drillBox}
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <div class="flex items-center gap-1.5">
-            <button type="button" data-action="handleHint" data-args="[${idx}]" class="px-3 py-1.5 rounded-full text-xs font-medium bg-m3-bg border border-m3-border hover:bg-m3-amberSoft hover:text-m3-amberText">💡 Hint</button>
-            ${drill && !state.microDrillVisible[idx] ? `<button type="button" data-action="showMicroDrill" data-args="[${idx}]" class="px-3 py-1.5 rounded-full text-xs font-medium bg-m3-blueSoft/70 text-m3-blue">⚡ 30s Check</button>` : ''}
-          </div>
-          <button type="button" data-action="handleCheckStep" data-args="[${idx}]" class="px-4 py-1.5 rounded-full text-xs font-semibold bg-m3-blue text-white hover:bg-m3-blueHover">Check step</button>
-        </div>
-      </div>
-    `;
-    container.appendChild(card);
-  });
-}
-
-async function handleHint(idx) {
-  const step = state.analysis?.steps?.[idx];
-  if (!step) return;
-  state.usedHintOrRetry[idx] = true;
-  try {
-    const res = await API.checkStep({ ...stepContext(step), attempt: state.attempts[idx] || '', request_hint: true });
-    state.hintsShown[idx] = res.hint || step.hint || '';
-    renderMilestones();
-  } catch (err) {
-    showError('Hint unavailable', err.userMessage || 'Could not fetch a hint right now. Please try again.');
-  }
-}
-
-async function handleCheckStep(idx) {
-  const step = state.analysis?.steps?.[idx];
-  if (!step) return;
-  const attempt = (state.attempts[idx] || '').trim();
-  if (!attempt) {
-    state.stepFeedback[idx] = { passed: false, message: 'Write a quick attempt first, or tap 30s Check.' };
-    renderMilestones();
-    return;
-  }
-
-  let res;
-  try {
-    res = await API.checkStep({ ...stepContext(step), attempt, request_hint: false });
-  } catch (err) {
-    showError('Step check failed', err.userMessage || 'Could not verify this step right now. Please try again.');
-    return;
-  }
-  if (res.passed) {
-    state.completedNodes[idx] = true;
-    state.stepFeedback[idx] = { passed: true, message: res.feedback };
-    if (idx + 1 < state.analysis.steps.length) {
-      state.currentNodeIdx = idx + 1;
-    } else {
-      document.getElementById('teachback-prompt-text').textContent = state.analysis.teach_back_prompt;
-      document.getElementById('teachback-card').classList.remove('hidden');
-    }
-  } else {
-    state.failCounts[idx] += 1;
-    state.usedHintOrRetry[idx] = true;
-    if (res.needs_micro_drill || state.failCounts[idx] >= 2) state.microDrillVisible[idx] = true;
-    state.stepFeedback[idx] = { passed: false, message: res.feedback };
-  }
-
-  renderStoryboard();
-  await renderDynamicMermaid();
-  renderMilestones();
-  updateProgress();
-}
-
 function answerMicroDrill(idx, optIdx) {
   const drill = state.analysis?.steps?.[idx]?.drill;
   const fb = document.getElementById(`drill-fb-${idx}`);
@@ -148,12 +9,12 @@ function answerMicroDrill(idx, optIdx) {
   const o = drill.opts[optIdx];
   fb.classList.remove('hidden');
   if (o.ok) {
-    fb.className = 'text-xs text-m3-green font-medium';
-    fb.textContent = `✓ ${drill.exp} Summarize that above and click Check step.`;
+    fb.className = 'text-sm text-m3-green font-medium';
+    fb.textContent = `✓ ${drill.exp} Now say it in your own words above and press Check my answer.`;
   } else {
     state.usedHintOrRetry[idx] = true;
-    fb.className = 'text-xs text-m3-red';
-    fb.textContent = 'Not quite—try the safer choice.';
+    fb.className = 'text-sm text-m3-amberText';
+    fb.textContent = 'Almost. Think about the comparison in the lesson and try another option.';
   }
 }
 

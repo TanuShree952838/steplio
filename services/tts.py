@@ -2,7 +2,9 @@
 
 The browser's own voices are used unless TTS_PROVIDER names a provider registered below.
 To add one (for example Google Cloud Text-to-Speech or ElevenLabs): write a class with an async
-``synthesize(text, lang, speed) -> (audio_bytes, content_type)`` method, register a factory in
+``synthesize(text, lang, speed[, pitch]) -> (audio_bytes, content_type)`` method (add a ``pitch`` parameter
+if the service can set it; the browser sends the learner's tone preset as speed and pitch, and a language such as
+en-IN or hi-IN), register a factory in
 ``PROVIDERS``, and set TTS_PROVIDER. Keep credentials in the environment or the service account,
 never in the repo. Cloud voices are billed per character, so the endpoint is rate limited and capped.
 """

@@ -36,7 +36,7 @@ class GoogleMeetTool(BaseToolAdapter):
         if not title:
             raise ToolError("title cannot be empty")
         start, end = ics.window(params["start_iso"], params["duration_minutes"])
-        details = f"{DEMO_NOTE}\nPaste your Meet, Zoom or other link here before you share this invite.\n\nPlanned with stepcheck."
+        details = f"{DEMO_NOTE}\nPaste your Meet, Zoom or other link here before you share this invite.\n\nPlanned with Steplio."
         details_text = f"{title}\nStarts: {ics.stamp(start)}\nLength: {params['duration_minutes']} minutes\nLink: (add your own)"
         return {
             "status": "Demo / Not Connected",

@@ -95,18 +95,24 @@
       return b;
     };
     METHOD.forEach((m, i) => rail.appendChild(mk(i, m)));
-    rail.querySelector('[data-part="concept"]').onclick = () => setCanvasView('storyboard');
+    rail.querySelector('[data-part="concept"]').onclick = () => { setCanvasView('lesson'); if (state.summaryOpen) goToStep(Math.min(state.currentNodeIdx, state.analysis.steps.length - 1)); };
     rail.querySelector('[data-part="diagram"]').onclick = () => setCanvasView('mermaid');
-    rail.querySelector('[data-part="check"]').onclick = () => { const t = $('milestones-container').querySelector('textarea'); if (t) { t.scrollIntoView({ block: 'center', behavior: 'smooth' }); t.focus(); } };
-    rail.querySelector('[data-part="takeaway"]').onclick = () => { const c = $('takeaway-card'); if (!c.classList.contains('hidden')) c.scrollIntoView({ behavior: 'smooth', block: 'center' }); };
+    rail.querySelector('[data-part="check"]').onclick = () => {
+      if (!state.analysis) return;
+      setCanvasView('lesson');
+      const i = Math.min(state.currentNodeIdx, state.analysis.steps.length - 1);
+      if (state.summaryOpen || state.viewIdx !== i) goToStep(i);
+      openTry(i);
+    };
+    rail.querySelector('[data-part="takeaway"]').onclick = () => { openSummary(); const c = $('takeaway-card'); if (!c.classList.contains('hidden')) c.scrollIntoView({ behavior: 'smooth', block: 'center' }); };
     const spacer = document.createElement('span'); spacer.className = 'flex-1';
     const listen = StepcheckTTS.listenButton(() => {
-      const st = state.analysis && state.analysis.steps[Math.min(state.currentNodeIdx, state.analysis.steps.length - 1)];
-      return st ? `Step ${st.id}. ${st.title}. ${st.summary}` : '';
+      const st = state.analysis && state.analysis.steps[Math.min(state.viewIdx || 0, state.analysis.steps.length - 1)];
+      return st ? `Step ${st.id}. ${st.title}. ${st.concept || st.summary}. ${st.analogy || ''}` : '';
     }, 'Listen');
     listen.title = 'Hear the current step read aloud';
     rail.append(spacer, listen);
-    $('milestones-container').parentNode.insertBefore(rail, $('milestones-container'));
+    $('main-stage-card').parentNode.insertBefore(rail, $('main-stage-card'));
   }
 
   function updateRail() {
@@ -116,7 +122,7 @@
     const view = state.canvasView;
     rail.querySelectorAll('button[data-part]').forEach((b) => {
       const k = b.dataset.part;
-      const active = (k === 'concept' && view === 'storyboard') || (k === 'diagram' && view === 'mermaid') || (k === 'check' && !done) || (k === 'takeaway' && done);
+      const active = (k === 'concept' && view === 'lesson' && !state.summaryOpen) || (k === 'diagram' && view === 'mermaid') || (k === 'check' && !done && view === 'lesson') || (k === 'takeaway' && state.summaryOpen);
       const locked = k === 'takeaway' && !done;
       b.disabled = locked;
       b.setAttribute('aria-disabled', String(locked));
@@ -134,7 +140,7 @@
   function renderTakeaway() {
     const card = $('takeaway-card');
     const a = state.analysis;
-    const done = a && state.completedNodes.length && state.completedNodes.every(Boolean);
+    const done = a && state.completedNodes.length && state.completedNodes.every(Boolean) && state.summaryOpen;
     card.classList.toggle('hidden', !done);
     if (!done) { card.dataset.topic = ''; return; }
     if (card.dataset.topic === a.topic_title) return;           // already drawn for this lesson
@@ -308,7 +314,7 @@
       box.id = 'capacity-notice';
       box.setAttribute('role', 'status');
       box.className = 'w-full max-w-[1120px] mb-4 px-4 py-3 rounded-2xl bg-m3-amberSoft border border-m3-amber/40 text-xs text-m3-text flex flex-wrap items-center gap-3';
-      box.innerHTML = '<span class="flex-1 min-w-[220px]"><strong class="text-m3-amberText">AI lessons are paused for now.</strong> stepcheck has reached its daily limit, which keeps it free. It resets tomorrow. Sample lessons still work.</span>';
+      box.innerHTML = '<span class="flex-1 min-w-[220px]"><strong class="text-m3-amberText">AI lessons are paused for now.</strong> Steplio has reached its daily limit, which keeps it free. It resets tomorrow. Sample lessons still work.</span>';
       const b = document.createElement('button');
       b.type = 'button';
       b.className = 'px-4 py-1.5 rounded-full bg-m3-blue text-white font-semibold';

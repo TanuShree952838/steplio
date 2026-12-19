@@ -1,4 +1,4 @@
-"""Strict Pydantic v2 contracts for stepcheck.dev.
+"""Strict Pydantic v2 contracts for Steplio.
 
 Two directions, two postures:
 
@@ -32,6 +32,13 @@ Depth = Literal["beginner", "task_ready", "pro"]
 StepTag = Literal["trick", "flag", "safe", "concept"]
 StepIcon = Literal["scammer", "siren", "shield", "lightbulb", "magnifier", "rocket"]
 RadarStatus = Literal["solid", "gap", "misconception"]
+FLOW_ICONS = ("person", "phone", "bank", "warning", "shield", "check", "bulb", "search", "lock", "clock", "money", "message",
+              "qr", "family", "server", "database", "bolt", "book", "mic", "baby", "ear", "repeat", "doctor", "flag", "cross")
+FLOW_KINDS = ("start", "step", "warn", "bad", "good")
+# Illustration templates for the 3-frame story strip. The browser draws them (static/js/features/story.js);
+# the model can only choose a name, never send markup.
+SCENE_KEYS = ("idea", "shopkeeper", "caller", "courier", "doorkey", "teacher", "chef", "detective", "garden",
+              "family", "music", "robot", "traffic", "library", "mailbox")
 
 MAX_IMAGE_B64_CHARS = 12 * 1024 * 1024  # base64 of ~9 MB; decoded size is re-checked
 
@@ -89,6 +96,7 @@ class CheckStepRequest(_Request):
     milestone_goal: SafeText = Field(default="", max_length=600)
     attempt: SafeText = Field(default="", max_length=1_000)
     request_hint: bool = False
+    reference: SafeText = Field(default="", max_length=900)   # the lesson's own model answer and common mistake, to judge against
 
 
 class MilestoneRef(_Request):
@@ -166,16 +174,255 @@ _ICONS = ("scammer", "siren", "shield", "lightbulb", "magnifier", "rocket")
 _DEFAULT_ICON = {"trick": "scammer", "flag": "siren", "safe": "shield", "concept": "lightbulb"}
 
 
+class FlowNode(_Response):
+    """One stop in a step's little animated picture: an icon, a few words, and a mood colour."""
+    icon: str = "bulb"
+    label: _text(30)
+    kind: str = "step"
+
+    @field_validator("icon", mode="before")
+    @classmethod
+    def _known_icon(cls, value: Any) -> str:
+        v = str(value or "").strip().lower()
+        return v if v in FLOW_ICONS else "bulb"
+
+    @field_validator("kind", mode="before")
+    @classmethod
+    def _known_kind(cls, value: Any) -> str:
+        v = str(value or "").strip().lower()
+        return v if v in FLOW_KINDS else "step"
+
+
+class StoryFrame(_Response):
+    """One picture of the story strip: setup, turning point, moral."""
+    title: _text(48) = ""
+    metaphor: _text(170)
+    svg_scene: str = "idea"
+    caption: _text(150) = ""
+
+    @field_validator("svg_scene", mode="before")
+    @classmethod
+    def _known_scene(cls, value: Any) -> str:
+        v = str(value or "").strip().lower()
+        return v if v in SCENE_KEYS else "idea"
+
+
+class AIPlan(_Response):
+    """A short, honest summary of how the lesson was designed (shown in "How AI approached this")."""
+    steps: list[_text(150)] = Field(default_factory=list)
+    tradeoff: _text(320) = ""
+    pitch_30s: _text(340) = ""
+
+    @field_validator("steps", mode="before")
+    @classmethod
+    def _tidy_steps(cls, value: Any) -> list[str]:
+        if not isinstance(value, list):
+            return []
+        return [str(x) for x in value if isinstance(x, (str, int, float)) and str(x).strip()][:6]
+
+
+def _tidy_ai_plan(value: Any) -> Optional[AIPlan]:
+    # Optional garnish: a plan needs at least two steps and a pitch, otherwise it is dropped (never fails the lesson).
+    try:
+        plan = AIPlan.model_validate(value)
+    except ValidationError:
+        return None
+    return plan if len(plan.steps) >= 2 and plan.pitch_30s else None
+
+
+STEP_MODES = ("teach_first", "scenario_star")
+
+
+class MiniArticle(_Response):
+    """The short read that comes BEFORE any question: a headline, 2-3 tight paragraphs, optional key bullets.
+    Paragraphs may mark key terms as **bold**; the browser turns only that marker into <strong> after escaping."""
+    headline: _text(90) = ""
+    paragraphs: list[_text(640)] = Field(default_factory=list)
+    bullets: list[_text(140)] = Field(default_factory=list)
+
+    @field_validator("paragraphs", "bullets", mode="before")
+    @classmethod
+    def _tidy_lists(cls, value: Any) -> list[str]:
+        if not isinstance(value, list):
+            return []
+        return [str(x) for x in value if isinstance(x, (str, int, float)) and str(x).strip()][:4]
+
+    @model_validator(mode="after")
+    def _limits(self) -> "MiniArticle":
+        self.paragraphs = self.paragraphs[:3]
+        return self
+
+
+class SituationOption(_Response):
+    text: _text(180) = ""
+    ok: bool = False
+    why: _text(320) = ""              # why this choice works or fails, tied to the scenario
+
+
+class Situation(_Response):
+    """STAR-style opener: Situation (context), Task (dilemma), Action options."""
+    context: _text(380) = ""
+    dilemma: _text(240) = ""
+    options: list[SituationOption] = Field(default_factory=list)
+
+    @field_validator("options", mode="wrap")
+    @classmethod
+    def _tidy_options(cls, value: Any, handler) -> list[SituationOption]:
+        if not isinstance(value, list):
+            return []
+        out: list[SituationOption] = []
+        for item in value[:4]:
+            try:
+                o = SituationOption.model_validate(item)
+            except ValidationError:
+                continue
+            if o.text:
+                out.append(o)
+        return out
+
+
+class TheoryVsPractice(_Response):
+    rule_name: _text(80) = ""
+    in_theory: _text(360) = ""        # "In textbooks / system design this is called ..."
+    in_practice: _text(360) = ""      # "On the job / in real life people just say ..."
+
+
+class CheckOption(_Response):
+    text: _text(200) = ""
+    ok: bool = True                   # rubric points are all "ok"
+    why: _text(320) = ""
+
+
+class CheckSpec(_Response):
+    question: _text(320) = ""
+    options_or_rubric: list[CheckOption] = Field(default_factory=list)   # choices, or the points a good answer covers
+    correct_explanation: _text(480) = ""
+    common_mistake_explanation: _text(480) = ""
+
+    @field_validator("options_or_rubric", mode="before")
+    @classmethod
+    def _tidy_rubric(cls, value: Any) -> list[Any]:
+        if isinstance(value, str):
+            value = [value]
+        if not isinstance(value, list):
+            return []
+        out: list[Any] = []
+        for item in value[:4]:
+            if isinstance(item, str) and item.strip():
+                out.append({"text": item, "ok": True})
+            elif isinstance(item, dict):
+                out.append(item)
+        return out
+
+
 class Step(_Response):
     id: int = 0
     tag: StepTag = "concept"
     icon: StepIcon = "lightbulb"
     title: _text(90)
     summary: _text(240) = ""
-    goal: _text(320)
+    goal: _text(320) = ""
     hint: _text(260) = ""
+    # Teach, show, try: the explanation comes before the question.
+    concept: _text(560) = ""          # 2-3 plain sentences
+    analogy: _text(260) = ""          # one real-world comparison
+    key_point: _text(170) = ""        # the one line to remember
+    visual_flow: list[FlowNode] = Field(default_factory=list)
+    hints: list[_text(260)] = Field(default_factory=list)      # three tiers: nudge, clue, walkthrough
+    explain: _text(520) = ""          # shown only when the learner asks for the answer
+    # Two ways to teach: "teach_first" (short article, picture, then a check) or "scenario_star" (a situation, a choice,
+    # then the reveal of the rule). Every step has a read or a situation BEFORE its question.
+    mode: str = "teach_first"
+    mini_article: Optional[MiniArticle] = None
+    situation: Optional[Situation] = None
+    theory_vs_practice: Optional[TheoryVsPractice] = None
+    check: Optional[CheckSpec] = None
     node_ids: list[str] = Field(default_factory=list)
     drill: Optional[Drill] = None
+
+    @field_validator("mode", mode="before")
+    @classmethod
+    def _known_mode(cls, value: Any) -> str:
+        v = str(value or "").strip().lower()
+        return v if v in STEP_MODES else "teach_first"
+
+    @field_validator("mini_article", "situation", "theory_vs_practice", "check", mode="wrap")
+    @classmethod
+    def _optional_block(cls, value: Any, handler):
+        # Garnish never fails the lesson: a block that does not parse is dropped and rebuilt or hidden.
+        if value is None:
+            return None
+        try:
+            return handler(value)
+        except ValidationError:
+            return None
+
+    @field_validator("visual_flow", mode="wrap")
+    @classmethod
+    def _tidy_flow(cls, value: Any, handler) -> list[FlowNode]:
+        # A picture is garnish: keep the nodes that parse, need 2 to 4, otherwise show none.
+        if not isinstance(value, list):
+            return []
+        nodes: list[FlowNode] = []
+        for item in value[:4]:
+            try:
+                node = FlowNode.model_validate(item)
+            except ValidationError:
+                continue
+            if node.label:
+                nodes.append(node)
+        return nodes if len(nodes) >= 2 else []
+
+    @field_validator("hints", mode="before")
+    @classmethod
+    def _tidy_hints(cls, value: Any) -> list[str]:
+        if not isinstance(value, list):
+            return []
+        return [str(h) for h in value if isinstance(h, (str, int, float)) and str(h).strip()][:3]
+
+    @model_validator(mode="after")
+    def _backfill(self) -> "Step":
+        # --- teaching blocks: make every step complete, whichever fields the model filled in ---
+        art = self.mini_article
+        if art is not None and not art.paragraphs:
+            art = self.mini_article = None
+        if not self.concept and art is None and self.summary:
+            self.concept = self.summary
+        if art is None and (self.concept or self.analogy):
+            paras = [p for p in (self.concept, self.analogy) if p]
+            self.mini_article = MiniArticle(headline=self.title, paragraphs=paras, bullets=[self.key_point] if self.key_point else [])
+        elif art is not None:
+            if not art.headline:
+                art.headline = self.title
+            if not self.concept:
+                self.concept = art.paragraphs[0]
+        sit = self.situation
+        if sit is not None and not (sit.context and len(sit.options) >= 2 and any(o.ok for o in sit.options) and any(not o.ok for o in sit.options)):
+            sit = self.situation = None
+        if self.mode == "scenario_star" and sit is None:
+            self.mode = "teach_first"                 # a scenario without a usable situation falls back to the article
+        tvp = self.theory_vs_practice
+        if tvp is not None and not (tvp.rule_name and tvp.in_theory and tvp.in_practice):
+            self.theory_vs_practice = None
+        chk = self.check
+        if chk is not None and not chk.question and not self.goal:
+            chk = self.check = None
+        if chk is not None:
+            if not chk.question:
+                chk.question = self.goal
+            if not self.goal:
+                self.goal = chk.question
+            if not self.explain and chk.correct_explanation:
+                self.explain = chk.correct_explanation
+        elif self.goal:
+            self.check = CheckSpec(question=self.goal, correct_explanation=self.explain)
+        if not self.hints and self.hint:
+            self.hints = [self.hint]
+        if not self.hint and self.hints:
+            self.hint = self.hints[0]
+        if not self.concept:
+            self.concept = self.summary
+        return self
 
     @model_validator(mode="before")
     @classmethod
@@ -224,6 +471,28 @@ class AnalyzeResponse(_Response):
     steps: list[Step] = Field(min_length=3, max_length=5)
     teach_back_prompt: _text(260)
     mermaid_code: str = ""
+    story_frames: list[StoryFrame] = Field(default_factory=list)     # exactly 3 or none
+    ai_plan: Optional[AIPlan] = None
+
+    @field_validator("story_frames", mode="wrap")
+    @classmethod
+    def _tidy_story(cls, value: Any, handler) -> list[StoryFrame]:
+        if not isinstance(value, list):
+            return []
+        frames: list[StoryFrame] = []
+        for item in value[:3]:
+            try:
+                f = StoryFrame.model_validate(item)
+            except ValidationError:
+                return []
+            if f.metaphor:
+                frames.append(f)
+        return frames if len(frames) == 3 else []
+
+    @field_validator("ai_plan", mode="before")
+    @classmethod
+    def _plan(cls, value: Any) -> Optional[AIPlan]:
+        return _tidy_ai_plan(value) if value is not None else None
 
     @field_validator("clarity_check", mode="wrap")
     @classmethod
@@ -247,7 +516,7 @@ class AnalyzeResponse(_Response):
 class CheckStepResponse(_Response):
     passed: Optional[bool] = None
     needs_micro_drill: bool = False
-    feedback: _text(300) = ""
+    feedback: _text(420) = ""
     hint: Optional[_text(300)] = None
 
 
@@ -388,6 +657,12 @@ class PromptLabResponse(_Response):
     weaknesses: list[_text(80)] = Field(default_factory=list)
     sections: list[PromptSection] = Field(min_length=3)
     gold_prompt: str
+    ai_plan: Optional[AIPlan] = None
+
+    @field_validator("ai_plan", mode="before")
+    @classmethod
+    def _plan(cls, value: Any) -> Optional[AIPlan]:
+        return _tidy_ai_plan(value) if value is not None else None
 
 
 def parse_prompt_lab(raw: Any, idea: str) -> PromptLabResponse:
@@ -427,6 +702,7 @@ def parse_prompt_lab(raw: Any, idea: str) -> PromptLabResponse:
         weaknesses=weaknesses,
         sections=sections,
         gold_prompt="\n\n".join(f"{s.tag}\n{s.body}" for s in sections),
+        ai_plan=raw.get("ai_plan"),
     )
 
 
@@ -569,3 +845,4 @@ class TTSRequest(_Request):
     text: SafeText = Field(min_length=1, max_length=2000)   # the tighter TTS_MAX_CHARS limit is applied in the route
     lang: str = Field(default="en-US", pattern=r"^[a-z]{2,3}(-[A-Za-z]{2,4})?$", max_length=10)
     speed: float = Field(default=1.0, ge=0.5, le=2.0)
+    pitch: float = Field(default=1.0, ge=0.5, le=1.5)      # the tone preset; providers that cannot set pitch ignore it

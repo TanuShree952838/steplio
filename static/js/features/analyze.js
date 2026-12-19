@@ -82,8 +82,9 @@ async function applyAnalysis(data, { clarified, sample }) {
   state.teachBackScore = null;
   state.sessionId = null;
   state.clarityDismissed = clarified;
-  state.canvasView = 'storyboard';
+  state.canvasView = 'lesson';
   state.showMermaidRaw = false;
+  initLessonUi(n);
   resetResources();
   await renderWorkspace();
   document.getElementById('sample-banner').classList.toggle('hidden', !sample);

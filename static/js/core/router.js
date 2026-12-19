@@ -5,11 +5,11 @@
 
   const routes = {};
   const titles = {
-    '/': 'stepcheck.dev: Learn & Check',
-    '/prompt-lab': 'Prompt Lab · stepcheck.dev',
-    '/library': 'Explore Library · stepcheck.dev',
-    '/about': 'About · stepcheck.dev',
-    '/history': 'History & streak · stepcheck.dev',
+    '/': 'Steplio: Learn & Check',
+    '/prompt-lab': 'Prompt Lab · Steplio',
+    '/library': 'Explore Library · Steplio',
+    '/about': 'About · Steplio',
+    '/history': 'History & streak · Steplio',
   };
 
   const hooks = [];

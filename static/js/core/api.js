@@ -51,7 +51,7 @@ const API = {
   async analyze(payload) {
     if (USE_MOCK_DATA) { await sleep(420); return buildMockAnalysis(payload); }
     return postJson('/api/analyze', payload, {
-      timeoutMs: 15000, retries: 1,
+      timeoutMs: 100000, retries: 1,         // a full lesson is a long reply; the server limits each attempt itself
       onRetry: () => StepcheckProgress.noteProgress('Taking longer than usual. Trying once more...'),
     });
   },
@@ -81,6 +81,7 @@ function stepContext(step) {
     depth: state.depthLevel,
     milestone_id: step.id,
     milestone_title: step.title,
-    milestone_goal: step.goal,
+    milestone_goal: checkOf(step).question || step.goal,
+    reference: checkReference(step),
   };
 }

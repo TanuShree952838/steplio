@@ -1,42 +1,51 @@
 <!-- ===================================================================== -->
-<!-- 1. MINIMAL TOP BAR (56px): 3 Modes + Streak                           -->
+<!-- SITE HEADER: logo, four links, streak, one call to action (+ mobile drawer) -->
 <!-- ===================================================================== -->
-<header class="sticky top-0 z-30 h-14 bg-m3-surface/95 backdrop-blur border-b border-m3-border">
-  <div class="max-w-[1360px] mx-auto px-4 lg:px-6 h-full flex items-center justify-between gap-3">
-    <!-- Brand wordmark with a slot for a small seasonal accent (see static/js/brand.js) -->
-    <div class="flex items-center gap-1.5 shrink-0">
-      <a href="/" data-nav="/" class="flex items-center gap-2 group focus:outline-none focus-visible:ring-2 focus-visible:ring-m3-blue rounded-full" title="stepcheck.dev: Learn &amp; Check" aria-label="stepcheck.dev home">
-        <span class="w-6 h-6 rounded-lg bg-m3-blue text-white inline-flex items-center justify-center group-hover:rotate-6 transition-transform" aria-hidden="true">
-          <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 4.5 4.5L19 7"/></svg>
+<header id="site-header" class="site-header sticky top-0 z-30">
+  <div class="max-w-[1360px] mx-auto px-4 lg:px-6 h-16 grid grid-cols-[auto_1fr_auto] md:grid-cols-[1fr_auto_1fr] items-center gap-3">
+    <!-- Left: logo mark, wordmark, and a slot for a small seasonal accent (see ui.js, SEASONS) -->
+    <div class="flex items-center gap-2 min-w-0">
+      <a href="/" data-nav="/" class="flex items-center gap-2.5 group rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-m3-blue" title="Steplio" aria-label="Steplio home">
+        <span class="w-8 h-8 rounded-[10px] bg-m3-text text-white inline-flex items-center justify-center shadow-sm group-hover:-rotate-3 transition-transform" aria-hidden="true">
+          <!-- three rising steps with a check on the top one -->
+          <svg viewBox="0 0 24 24" class="w-[18px] h-[18px]" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19h5v-5h5V9"/><path d="m14.5 4.5 2 2 3.5-3.5" stroke="#8AB4F8"/><path d="M4 19h16" opacity=".35"/></svg>
         </span>
-        <span class="font-display font-extrabold text-[15px] tracking-tight text-m3-text hidden sm:inline">stepcheck<span class="text-m3-blue">.dev</span></span>
+        <span class="font-display font-extrabold text-[17px] tracking-[-0.03em] text-m3-text">Steplio</span>
       </a>
       <button type="button" id="season-slot" class="hidden w-6 h-6 rounded-full items-center justify-center" aria-label="Seasonal decoration"></button>
     </div>
 
-    <!-- Primary navigation (real links; the router handles the click) -->
-    <nav aria-label="Primary" class="flex items-center gap-0.5 sm:gap-1 min-w-0 overflow-x-auto no-scrollbar">
-      <a href="/" data-nav="/" id="nav-learn-btn" class="nav-link shrink-0 px-2.5 sm:px-3 py-1.5 rounded-full text-xs sm:text-[13px] font-medium transition-all">Learn &amp; Check</a>
-      <a href="/prompt-lab" data-nav="/prompt-lab" id="nav-prompt-btn" class="nav-link shrink-0 px-2.5 sm:px-3 py-1.5 rounded-full text-xs sm:text-[13px] font-medium transition-all">Prompt Lab</a>
-      <a href="/library" data-nav="/library" id="nav-library-btn" class="nav-link shrink-0 px-2.5 sm:px-3 py-1.5 rounded-full text-xs sm:text-[13px] font-medium transition-all">Explore Library</a>
-      <a href="/about" data-nav="/about" id="nav-about-btn" class="nav-link shrink-0 px-2.5 sm:px-3 py-1.5 rounded-full text-xs sm:text-[13px] font-medium transition-all">About</a>
+    <!-- Center (desktop): low-density links -->
+    <nav aria-label="Primary" class="hidden md:flex items-center gap-1">
+      <a href="/" data-nav="/" id="nav-learn-btn" class="nav-link">Learn &amp; Check</a>
+      <a href="/library" data-nav="/library" id="nav-library-btn" class="nav-link">Explore Library</a>
+      <a href="/prompt-lab" data-nav="/prompt-lab" id="nav-prompt-btn" class="nav-link">Prompt Lab</a>
+      <a href="/about" data-nav="/about" id="nav-about-btn" class="nav-link">About</a>
     </nav>
 
-    <!-- Right: Minimal Streak Pill -->
-    <div class="flex items-center gap-2 shrink-0">
-      <a
-        href="/history"
-        data-nav="/history"
-        id="streak-pill"
-        class="nav-link inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-m3-amberSoft text-m3-amberText border border-m3-amber/30"
-        title="Your history and streak (saved on this device only)"
-        aria-label="History and daily streak"
-      >
-        <span aria-hidden="true">🔥</span>
-        <span id="streak-count" class="font-mono">0</span>
+    <!-- Right: streak (links to History), one call to action, menu button on small screens -->
+    <div class="flex items-center justify-end gap-2">
+      <a href="/history" data-nav="/history" id="streak-pill" class="streak-pill nav-link inline-flex items-center gap-1.5" title="History and streak (saved on this device only)" aria-label="History and daily streak">
+        <svg viewBox="0 0 24 24" class="w-4 h-4 text-m3-amber" fill="currentColor" aria-hidden="true"><path d="M12.6 2.2c.3 2.6-.7 4.2-2 5.7-1.4 1.6-2.9 3.1-2.9 5.6a5.2 5.2 0 0 0 2.4 4.4c-.4-1.3-.1-2.6.9-3.7.9-1 1.6-2 1.7-3.4 2.2 1.6 3.5 4.1 3.2 6.4-.2 1.3-.9 2.3-1.8 3 3.2-.6 5.5-3.3 5.5-6.6 0-3.8-2.7-6.6-5.1-8.2-.5-.3-1.1-.2-1.2.3-.1.2-.5.3-.7.5Z"/></svg>
+        <span id="streak-count" class="font-mono text-[13px] font-semibold">0</span>
       </a>
-      </div>
+      <button type="button" data-action="startLearning" class="hidden sm:inline-flex cta-pill">Start Learning</button>
+      <button type="button" id="menu-btn" data-action="toggleMenu" class="md:hidden w-9 h-9 rounded-full inline-flex items-center justify-center text-m3-text hover:bg-m3-text/5 focus:outline-none focus-visible:ring-2 focus-visible:ring-m3-blue" aria-label="Open menu" aria-expanded="false" aria-controls="mobile-menu">
+        <svg viewBox="0 0 24 24" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path id="menu-ico-open" d="M4 7h16M4 12h16M4 17h16"/><path id="menu-ico-close" class="hidden" d="M6 6l12 12M18 6 6 18"/></svg>
+      </button>
     </div>
+  </div>
+
+  <!-- Mobile drawer -->
+  <div id="mobile-menu" class="hidden md:hidden border-t border-m3-border bg-white/95 backdrop-blur-xl">
+    <nav aria-label="Mobile" class="max-w-[1360px] mx-auto px-4 py-3 flex flex-col gap-1">
+      <a href="/" data-nav="/" class="nav-link nav-link-lg">Learn &amp; Check</a>
+      <a href="/library" data-nav="/library" class="nav-link nav-link-lg">Explore Library</a>
+      <a href="/prompt-lab" data-nav="/prompt-lab" class="nav-link nav-link-lg">Prompt Lab</a>
+      <a href="/about" data-nav="/about" class="nav-link nav-link-lg">About</a>
+      <a href="/history" data-nav="/history" class="nav-link nav-link-lg">History &amp; Streaks</a>
+      <button type="button" data-action="startLearning" class="cta-pill inline-flex items-center justify-center mt-2 py-2.5">Start Learning</button>
+    </nav>
   </div>
 </header>
 
