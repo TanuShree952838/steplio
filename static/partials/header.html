@@ -1,0 +1,59 @@
+<!-- ===================================================================== -->
+<!-- 1. MINIMAL TOP BAR (56px): 3 Modes + Streak                           -->
+<!-- ===================================================================== -->
+<header class="sticky top-0 z-30 h-14 bg-m3-surface/95 backdrop-blur border-b border-m3-border">
+  <div class="max-w-[1360px] mx-auto px-4 lg:px-6 h-full flex items-center justify-between gap-3">
+    <!-- Brand wordmark with a slot for a small seasonal accent (see static/js/brand.js) -->
+    <div class="flex items-center gap-1.5 shrink-0">
+      <a href="/" data-nav="/" class="flex items-center gap-2 group focus:outline-none focus-visible:ring-2 focus-visible:ring-m3-blue rounded-full" title="stepcheck.dev: Learn &amp; Check" aria-label="stepcheck.dev home">
+        <span class="w-6 h-6 rounded-lg bg-m3-blue text-white inline-flex items-center justify-center group-hover:rotate-6 transition-transform" aria-hidden="true">
+          <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 4.5 4.5L19 7"/></svg>
+        </span>
+        <span class="font-display font-extrabold text-[15px] tracking-tight text-m3-text hidden sm:inline">stepcheck<span class="text-m3-blue">.dev</span></span>
+      </a>
+      <button type="button" id="season-slot" class="hidden w-6 h-6 rounded-full items-center justify-center" aria-label="Seasonal decoration"></button>
+    </div>
+
+    <!-- Primary navigation (real links; the router handles the click) -->
+    <nav aria-label="Primary" class="flex items-center gap-0.5 sm:gap-1 min-w-0 overflow-x-auto no-scrollbar">
+      <a href="/" data-nav="/" id="nav-learn-btn" class="nav-link shrink-0 px-2.5 sm:px-3 py-1.5 rounded-full text-xs sm:text-[13px] font-medium transition-all">Learn &amp; Check</a>
+      <a href="/prompt-lab" data-nav="/prompt-lab" id="nav-prompt-btn" class="nav-link shrink-0 px-2.5 sm:px-3 py-1.5 rounded-full text-xs sm:text-[13px] font-medium transition-all">Prompt Lab</a>
+      <a href="/library" data-nav="/library" id="nav-library-btn" class="nav-link shrink-0 px-2.5 sm:px-3 py-1.5 rounded-full text-xs sm:text-[13px] font-medium transition-all">Explore Library</a>
+      <a href="/about" data-nav="/about" id="nav-about-btn" class="nav-link shrink-0 px-2.5 sm:px-3 py-1.5 rounded-full text-xs sm:text-[13px] font-medium transition-all">About</a>
+    </nav>
+
+    <!-- Right: Minimal Streak Pill -->
+    <div class="flex items-center gap-2 shrink-0">
+      <a
+        href="/history"
+        data-nav="/history"
+        id="streak-pill"
+        class="nav-link inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-m3-amberSoft text-m3-amberText border border-m3-amber/30"
+        title="Your history and streak (saved on this device only)"
+        aria-label="History and daily streak"
+      >
+        <span aria-hidden="true">🔥</span>
+        <span id="streak-count" class="font-mono">0</span>
+      </a>
+      </div>
+    </div>
+  </div>
+</header>
+
+<!-- ===================================================================== -->
+<!-- INLINE ERROR BANNER (Never uses browser alert())                      -->
+<!-- ===================================================================== -->
+<div id="global-error" class="hidden max-w-4xl w-full mx-auto px-4 pt-4">
+  <div role="alert" class="flex items-start justify-between gap-3 px-4 py-3 rounded-2xl bg-m3-redSoft border border-m3-red/20 text-m3-red text-sm fade-slide-in">
+    <div class="flex items-start gap-2.5">
+      <span class="material-symbols-outlined text-[20px] mt-0.5 shrink-0">error</span>
+      <div>
+        <p class="font-medium" id="global-error-title">Something went wrong</p>
+        <p class="text-xs text-m3-red/90 mt-0.5" id="global-error-msg"></p>
+      </div>
+    </div>
+    <button type="button" onclick="hideError()" aria-label="Dismiss error" class="p-1 rounded-full hover:bg-m3-red/10">
+      <span class="material-symbols-outlined text-[18px]">close</span>
+    </button>
+  </div>
+</div>

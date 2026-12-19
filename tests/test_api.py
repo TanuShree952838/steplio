@@ -346,7 +346,7 @@ def test_unknown_page_is_404_and_docs_stay_off(api):
 
 def test_static_js_modules_are_served(api):
     c, _ = api([])
-    for f in ("fallbacks.js", "resilience.js"):
+    for f in ("data/fallbacks.js", "core/resilience.js", "core/router.js", "features/tools.js", "app.js"):
         r = c.get(f"/static/js/{f}")
         assert r.status_code == 200 and "javascript" in r.headers["content-type"]
 
@@ -428,3 +428,30 @@ def test_tts_refuses_non_audio_provider_output():
     with _tts_client(Bad()) as c:
         r = c.post("/api/tts", json={"text": "hi"})
         assert r.status_code == 502 and "script" not in r.text
+
+
+def test_page_is_composed_from_partials_with_every_view_and_script(api):
+    import re
+    c, _ = api([])
+    html = c.get("/").text
+    assert "@include" not in html
+    for vid in ("home-view", "loading-skeleton", "analyze-error-view", "workspace-section", "prompt-lab-view", "english-coach-view",
+                "baby-speech-view", "library-view", "history-view", "about-view"):
+        assert f'id="{vid}"' in html, vid
+    srcs = re.findall(r'<script src="(/static/js/[^"]+)"', html)
+    assert srcs and len(srcs) == len(set(srcs))
+    for src in srcs:
+        assert c.get(src).status_code == 200, src
+    assert c.get("/static/css/app.css").status_code == 200
+    assert not re.search(r"<script>\s*[^<S]", html.replace("<script>StepcheckRouter.start();</script>", ""))   # no inline app code left
+    for path in ("/library", "/about", "/history", "/prompt-lab"):
+        assert c.get(path).text == html
+
+
+def test_partials_cannot_be_used_to_read_other_files(tmp_path):
+    from main import compose_page
+    (tmp_path / "partials").mkdir(); (tmp_path / "secret.txt").write_text("TOP SECRET")
+    (tmp_path / "partials" / "ok.html").write_text("<p>ok</p>")
+    (tmp_path / "index.html").write_text("<!--@include partials/ok.html-->\n<!--@include partials/../secret.txt-->\n<!--@include /etc/passwd-->")
+    out = compose_page(tmp_path)
+    assert "<p>ok</p>" in out and "TOP SECRET" not in out and "@include partials/../secret.txt" in out

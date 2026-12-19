@@ -29,7 +29,7 @@ from typing import Any, Optional
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import FileResponse, JSONResponse, Response
+from fastapi.responses import HTMLResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 
 import schemas
@@ -158,6 +158,17 @@ def assemble_analysis(raw, *, clarified: bool, max_steps: int) -> AnalyzeRespons
 # Logging
 # ---------------------------------------------------------------------------
 
+_INCLUDE = re.compile(r"^[ \t]*<!--@include (partials/[a-z0-9-]+\.html)-->[ \t]*$", re.M)
+
+
+def compose_page(static_dir: Path) -> str:
+    """Build the single-page document from static/index.html and the HTML partials it includes.
+    Only names matching partials/<slug>.html are accepted, so an include can never read another path."""
+    def load(m: re.Match) -> str:
+        return (static_dir / m.group(1)).read_text(encoding="utf-8").rstrip("\n")
+    return _INCLUDE.sub(load, (static_dir / "index.html").read_text(encoding="utf-8"))
+
+
 class JsonFormatter(logging.Formatter):
     """One JSON object per line, in the shape Cloud Logging understands. Only whitelisted metadata is
     added (event, route, status, latency); learner text, images and keys are never log fields."""
@@ -282,8 +293,10 @@ def create_app(settings: Optional[Settings] = None, gemini: Optional[GeminiClien
 
     # ---- routes -----------------------------------------------------------
     # The single-page app owns these paths; serving index.html makes refresh and deep links work.
+    page = compose_page(STATIC_DIR)             # the shell plus its partials, built once at start-up
+
     async def index():
-        return FileResponse(STATIC_DIR / "index.html", media_type="text/html")
+        return HTMLResponse(page)
 
     for _path in ("/", "/library", "/about", "/history", "/prompt-lab"):
         app.add_api_route(_path, index, methods=["GET"], include_in_schema=False)

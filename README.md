@@ -85,7 +85,7 @@ stepcheck/
 │   ├── prompts.py         # Audience-aware Socratic + Mermaid prompt builders
 │   └── mermaid_guard.py   # Parses and re-emits Mermaid in a safe canonical form
 ├── main.py                # FastAPI app: routes, middleware, health, static serving
-├── static/index.html      # Single-page app (live mode; add ?mock=1 for the offline demo)
+├── static/                # Single-page app: index.html shell, partials/, css/, js/ (see Frontend layout; add ?mock=1 for the offline demo)
 ├── tests/                 # pytest suite (fake Gemini, no network or key needed)
 ├── requirements.txt       # Pinned runtime deps
 ├── requirements-dev.txt   # + pytest
@@ -209,18 +209,32 @@ Gemini 4 Sprints — Google DeepMind & Google Cloud (18 Dec 2026)
 
 ## Frontend layout
 
-`static/index.html` is the shell and the original lesson code. Newer features are plain scripts in `static/js/` (no build step, loaded in this order):
+No build step. The server builds the page once at start-up from `static/index.html` (shell) plus `static/partials/*.html` (one file per screen), so a refresh or deep link is a single document. JavaScript is plain classic scripts sharing one global scope, loaded in dependency order (listed in `index.html`). Layers depend downward only: `core` and `data` know nothing of features; `features` and `views` use them.
 
-| File | Job |
-|---|---|
-| `errors.js` | Global error handlers: one calm banner, details only in the console |
-| `fallbacks.js` | Sample breakdowns for the 4 starter topics (used when the AI fails) |
-| `resilience.js` | Staged progress and the inline error state with Retry / Load Sample Breakdown |
-| `router.js` | History-API routes: `/`, `/prompt-lab`, `/library`, `/about`, `/history` |
-| `library.js` | `/library` page. "Include paid" starts off (free first) and only the user's own click turns it on |
-| `tts.js` | Best available natural browser voice, audio player, optional server voice |
-| `history.js` | Browser-only history, resume, streaks (local days), JSON export/import |
-| `ui.js` | Home preview, resume strip, lesson rail, takeaway, About page, seasonal wordmark |
+```
+static/
+├── index.html            shell: <head>, script order, @include markers
+├── partials/             header, home, status (loading + error), workspace, prompt-lab,
+│                         english-coach, baby-speech, library, history, about, footer
+├── css/app.css           global styles Tailwind utilities cannot express
+└── js/
+    ├── core/             infrastructure
+    │   ├── tailwind-config.js  design tokens      ├── config.js    ?mock=1 flag
+    │   ├── errors.js    global error banner       ├── state.js     shared UI state
+    │   ├── resilience.js staged progress, Retry   ├── api.js       /api/* contract
+    │   └── router.js    History-API routes
+    ├── data/             static data only
+    │   ├── assets.js (inline SVG)  ├── catalog.js (library)
+    │   ├── fallbacks.js (sample lessons for the AI-failure path)
+    │   └── mock-scenarios.js (offline demo)
+    ├── views/home.js     home controls and nav highlighting
+    ├── features/         one file per capability
+    │   ├── upload, analyze, storyboard, coach, go-deeper
+    │   ├── prompt-lab, english-coach, baby-speech
+    │   ├── library ("Include paid" starts off), history (streaks, export/import)
+    │   ├── tts (natural voice, player), tools (Calendar/Meet), ui (rail, takeaway, About)
+    └── app.js            shared utilities and first-paint init (loaded last, before the router)
+```
 
 Progress lives in `localStorage` key `stepcheck_history_v1`. There are no accounts. Imported files are treated as untrusted and re-validated field by field.
 
@@ -251,4 +265,4 @@ Run: `GEMINI_API_KEY=<real key> TRUSTED_PROXY_HOPS=0 python -m uvicorn main:app 
 - `GET /api/tools` lists manifests (`name`, `description`, `inputSchema`, per-action schemas, `mode`, `configured`, `status`). `POST /api/tools/{tool}/execute` with `{action, params}` returns `{ok, data, mode, error}`. Params are validated against the action's schema (400 on failure, field names only).
 - Calendar: a Google Calendar link and an .ics file (10-minute reminder). Meet: an honest `Demo / Not Connected` stub, no link is created. Nothing is stored and nobody is invited.
 - `MCP_CALENDAR_ENABLED` / `MCP_GMEET_ENABLED` make the server refuse to start until a live adapter exists. To add one, subclass `BaseToolAdapter`, return `True` from `has_live_adapter()`, and implement `run()`.
-- UI: "Schedule Study Session" in the lesson takeaway (defaults to tomorrow 18:00 local time, 15 or 30 min) and a "Connect tools" panel on `/history`. Code: `static/js/tools.js`.
+- UI: "Schedule Study Session" in the lesson takeaway (defaults to tomorrow 18:00 local time, 15 or 30 min) and a "Connect tools" panel on `/history`. Code: `static/js/features/tools.js`.

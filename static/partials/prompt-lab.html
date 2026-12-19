@@ -1,0 +1,114 @@
+  <!-- =================================================================== -->
+  <!-- C. PROMPT LAB STUDIO (No Dead-End Bridge Back to Learn & Check)     -->
+  <!-- =================================================================== -->
+  <section id="prompt-lab-view" class="hidden py-5 space-y-5 fade-slide-in">
+    <div class="bg-m3-surface border border-m3-border rounded-2xl p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3 shadow-m3-sm">
+      <div>
+        <h1 class="font-display text-lg sm:text-xl font-bold text-m3-text">
+          Prompt Lab: <span class="text-m3-red">Garbage</span> → <span class="text-m3-green">Gold</span>
+        </h1>
+        <p class="text-xs text-m3-muted">Upgrade a vague idea into a structured prompt—or learn the underlying concept in StepCheck.</p>
+      </div>
+      <div class="flex flex-wrap items-center gap-1.5">
+        <button type="button" onclick="applyPromptTemplate('scam')" class="px-3 py-1 rounded-full text-xs font-semibold bg-m3-redSoft text-m3-red">🛡️ Scam Checker</button>
+        <button type="button" onclick="applyPromptTemplate('life')" class="px-3 py-1 rounded-full text-xs font-semibold bg-m3-greenSoft text-m3-green">🏠 Budget</button>
+        <button type="button" onclick="applyPromptTemplate('student')" class="px-3 py-1 rounded-full text-xs font-semibold bg-m3-amberSoft text-m3-amberText">🎓 Student</button>
+        <button type="button" onclick="applyPromptTemplate('pro')" class="px-3 py-1 rounded-full text-xs font-semibold bg-m3-blueSoft text-m3-blue">⚙️ AI / FDE</button>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+      <!-- Left Builder -->
+      <div class="lg:col-span-6 bg-m3-surface border border-m3-border rounded-2xl shadow-m3-sm p-5 space-y-4">
+        <div>
+          <label for="pl-idea-input" class="block text-xs font-bold uppercase tracking-wide text-m3-text mb-1.5">1. Plain Idea</label>
+          <textarea
+            id="pl-idea-input"
+            rows="3"
+            maxlength="1500"
+            oninput="state.promptLab.idea = this.value"
+            placeholder="Type your rough idea (e.g., 'check if this SMS is a scam', 'design a RAG pipeline')..."
+            class="w-full px-3.5 py-2.5 rounded-xl text-sm bg-m3-bg border border-m3-border text-m3-text focus:outline-none focus:bg-m3-surface focus:border-m3-blue resize-none"
+          ></textarea>
+        </div>
+
+        <div>
+          <p class="text-[11px] font-bold uppercase tracking-wide text-m3-muted mb-1.5">2. Role / Persona</p>
+          <div class="flex flex-wrap gap-1.5" id="pl-role-pills"></div>
+          <input type="text" id="pl-custom-role-input" maxlength="80" oninput="state.promptLab.customRole = this.value" placeholder="Custom role..." class="hidden mt-2 w-full px-3 py-1.5 rounded-xl text-xs bg-m3-bg border border-m3-border focus:outline-none focus:border-m3-blue" />
+        </div>
+
+        <div>
+          <p class="text-[11px] font-bold uppercase tracking-wide text-m3-muted mb-1.5">3. Depth</p>
+          <div class="flex flex-wrap gap-1.5" id="pl-depth-pills"></div>
+        </div>
+
+        <div>
+          <p class="text-[11px] font-bold uppercase tracking-wide text-m3-muted mb-1.5">4. Output Format</p>
+          <div class="flex flex-wrap gap-1.5" id="pl-format-pills"></div>
+        </div>
+
+        <div>
+          <p class="text-[11px] font-bold uppercase tracking-wide text-m3-muted mb-1.5">5. Tone &amp; Language</p>
+          <div class="flex flex-wrap gap-1.5" id="pl-tone-pills"></div>
+        </div>
+
+        <div>
+          <p class="text-[11px] font-bold uppercase tracking-wide text-m3-muted mb-1.5">6. Guardrails</p>
+          <div class="flex flex-wrap gap-1.5" id="pl-guardrail-pills"></div>
+        </div>
+
+        <div id="pl-error" class="hidden p-3.5 rounded-xl text-xs space-y-2" role="alert"></div>
+        <div class="pt-2 border-t border-m3-border flex justify-end">
+          <button
+            type="button"
+            id="pl-upgrade-btn"
+            onclick="handleUpgradePrompt()"
+            class="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full text-xs sm:text-sm font-semibold bg-m3-blue text-white hover:bg-m3-blueHover shadow-m3-sm disabled:opacity-50"
+          >
+            <span>Upgrade My Prompt</span>
+            <span class="material-symbols-outlined text-[18px]">arrow_forward</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Right Comparison -->
+      <div class="lg:col-span-6 space-y-4">
+        <div class="bg-m3-surface border border-m3-border rounded-2xl p-4 shadow-m3-sm space-y-2">
+          <div class="flex items-center justify-between text-xs">
+            <span class="font-bold uppercase tracking-wide text-m3-text">Prompt Quality Score</span>
+            <div class="flex items-center gap-2 font-mono">
+              <span id="pl-score-before" class="px-2 py-0.5 rounded-full bg-m3-redSoft text-m3-red font-semibold">32/100</span>
+              <span class="text-m3-muted">→</span>
+              <span id="pl-score-after" class="px-2 py-0.5 rounded-full bg-m3-greenSoft text-m3-green font-bold">94/100</span>
+            </div>
+          </div>
+          <div class="h-2 w-full rounded-full bg-m3-bg border border-m3-border overflow-hidden">
+            <div id="pl-score-bar" class="h-full bg-m3-green rounded-full transition-all duration-500" style="width: 94%"></div>
+          </div>
+          <p id="pl-score-summary" class="text-[11px] text-m3-muted"></p>
+        </div>
+
+        <div class="bg-[#FFF8F7] border border-m3-red/25 rounded-2xl p-4 space-y-2">
+          <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-m3-redSoft text-m3-red">🔴 Weak ("Garbage") Prompt</span>
+          <p id="pl-garbage-text" class="text-xs font-mono bg-m3-surface border border-m3-red/15 rounded-xl p-3 text-m3-text"></p>
+          <div id="pl-weakness-tags" class="flex flex-wrap gap-1.5"></div>
+        </div>
+
+        <div class="bg-[#F6FCF8] border border-m3-green/30 rounded-2xl p-4 shadow-m3-sm space-y-3">
+          <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-m3-greenSoft text-m3-green">🟢 Structured ("Gold") Prompt</span>
+          <div id="pl-gold-rendered" class="bg-m3-surface border border-m3-green/20 rounded-xl p-3.5 text-xs font-mono space-y-2.5 max-h-[300px] overflow-y-auto"></div>
+          <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+            <button type="button" onclick="copyGoldPrompt()" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-semibold bg-m3-surface border border-m3-border text-m3-text hover:border-m3-green hover:text-m3-green">
+              <span class="material-symbols-outlined text-[15px]">content_copy</span>
+              <span id="pl-copy-label">Copy Gold Prompt</span>
+            </button>
+            <button type="button" onclick="learnWhyInHome()" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-semibold bg-m3-green text-white hover:opacity-90">
+              <span>Learn why this works</span>
+              <span class="material-symbols-outlined text-[15px]">arrow_forward</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>

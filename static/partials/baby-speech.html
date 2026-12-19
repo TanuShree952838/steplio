@@ -1,0 +1,46 @@
+  <!-- =================================================================== -->
+  <!-- E. BABY & NEWBORN SPEECH GUIDE (0–36 MONTHS)                        -->
+  <!-- =================================================================== -->
+  <section id="baby-speech-view" class="hidden py-5 space-y-4 fade-slide-in">
+    <div class="bg-m3-surface border border-m3-border rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-2 shadow-m3-sm">
+      <div class="flex items-center gap-3">
+        <button type="button" onclick="goHome(false)" class="inline-flex items-center gap-1 text-xs font-semibold text-m3-muted hover:text-m3-blue">
+          <span class="material-symbols-outlined text-[16px]">arrow_back</span>
+          <span>New topic</span>
+        </button>
+        <span class="text-m3-border">|</span>
+        <h1 class="font-display text-sm sm:text-base font-bold text-m3-text">Baby &amp; Newborn Speech Guide (0–36 Months)</h1>
+      </div>
+      <span class="text-[11px] font-medium text-m3-green bg-m3-greenSoft px-2.5 py-0.5 rounded-full">Screen-Free Routines</span>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-2" id="baby-age-pills"></div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+      <div class="lg:col-span-8 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2 px-1">
+          <h2 id="baby-stage-heading" class="font-display text-base sm:text-lg font-bold text-m3-text"></h2>
+          <span id="baby-stage-sub" class="text-xs text-m3-muted"></span>
+        </div>
+        <div id="baby-storyboard-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-4"></div>
+      </div>
+
+      <div class="lg:col-span-4 space-y-4">
+        <div class="bg-m3-surface border border-m3-border rounded-2xl shadow-m3-sm p-5 space-y-3.5">
+          <h3 class="font-display text-base font-bold text-m3-text">Simple Do &amp; Avoid</h3>
+          <div class="p-3 rounded-xl bg-m3-greenSoft border border-m3-green/25 space-y-1.5">
+            <p class="text-xs font-bold uppercase tracking-wide text-m3-green">✅ Do Daily</p>
+            <ul id="baby-do-list" class="space-y-1.5 text-xs text-m3-text leading-relaxed"></ul>
+          </div>
+          <div class="p-3 rounded-xl bg-m3-amberSoft border border-m3-amber/35 space-y-1.5">
+            <p class="text-xs font-bold uppercase tracking-wide text-m3-amberText">⚠️ Avoid</p>
+            <ul id="baby-avoid-list" class="space-y-1.5 text-xs text-m3-text leading-relaxed"></ul>
+          </div>
+        </div>
+
+        <div class="bg-[#F8FAFF] border border-m3-blue/20 rounded-2xl p-4 text-xs text-m3-muted leading-relaxed">
+          <strong class="text-m3-text">Gentle reminder:</strong> Every child develops at their own pace. If you have concerns about hearing, eye contact, or speech milestones, consult your pediatrician.
+        </div>
+      </div>
+    </div>
+  </section>
