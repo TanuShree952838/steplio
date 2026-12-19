@@ -139,3 +139,80 @@ def test_parsers_reject_non_objects_and_missing_flags():
         schemas.parse_hint({"hint": ""})
     r = schemas.parse_check_step({"passed": True, "needs_micro_drill": True, "feedback": "f"})
     assert r.needs_micro_drill is False
+
+
+# ---------------------------------------------------------------------------
+# Go Deeper resources
+# ---------------------------------------------------------------------------
+from services.gemini_client import GroundingInfo
+
+
+@pytest.mark.parametrize("url", [
+    "http://example.com/a", "javascript:alert(1)", "https://user:pw@example.com/", "https://example.com:8443/",
+    "https://127.0.0.1/x", "https://[::1]/x", "https://localhost/x", "https://intranet/x", "https://a.internal/x",
+    "https://vertexaisearch.cloud.google.com/grounding-api-redirect/x", "https://ex ample.com/", "", None, 5,
+    "https://example.com/" + "a" * 600, "https://example.com/\nx",
+])
+def test_unsafe_urls_are_rejected(url):
+    assert schemas.safe_resource_url(url) is None
+
+
+def test_safe_urls_are_normalized():
+    assert schemas.safe_resource_url(" https://WWW.Example.com/a?b=1#frag ") == "https://www.example.com/a?b=1"
+    assert schemas.safe_resource_url("https://example.com") == "https://example.com/"
+
+
+def _g(*domains):
+    return GroundingInfo(domains=set(domains), queries=["q"], suggestions_html="<b>s</b>")
+
+
+def _items(*pairs):
+    return {"resources": [{"title": t, "type": k, "url": u, "source": "s", "why_it_fits": "w"} for t, k, u in pairs]}
+
+
+def test_resources_keep_only_grounded_hosts_and_matching_types():
+    raw = _items(("Vid", "video", "https://www.youtube.com/watch?v=1"),
+                 ("Art", "docs", "https://docs.python.org/3/"),
+                 ("Fake", "article", "https://evil.example/x"),
+                 ("Video on a blog", "youtube", "https://docs.python.org/v"),
+                 ("Article on YT", "article", "https://youtube.com/watch?v=2"))
+    r = schemas.parse_resources(raw, _g("youtube.com", "python.org"), include_paid=False, preferred_format="all")
+    assert [(x.title, x.type) for x in r.resources] == [("Vid", "youtube"), ("Art", "article")]
+    assert r.search_suggestions_html == "<b>s</b>" and r.queries == ["q"]
+
+
+def test_resources_apply_paid_and_format_filters_and_dedupe():
+    raw = _items(("Free", "article", "https://a.org/x"), ("Free again", "article", "https://a.org/x/"),
+                 ("Paid", "course", "https://www.udemy.com/c"), ("Book", "book", "https://a.org/book"))
+    g = _g("a.org", "udemy.com")
+    free = schemas.parse_resources(raw, g, include_paid=False, preferred_format="all")
+    assert [x.title for x in free.resources] == ["Free", "Book"]
+    paid = schemas.parse_resources(raw, g, include_paid=True, preferred_format="all")
+    assert any(x.title == "Paid" and x.is_paid for x in paid.resources)       # udemy is paid even if the model said free
+    books = schemas.parse_resources(raw, g, include_paid=True, preferred_format="book")
+    assert [x.title for x in books.resources] == ["Book"]
+
+
+def test_resources_refuse_ungrounded_or_empty_output():
+    raw = _items(("A", "article", "https://a.org/x"))
+    with pytest.raises(ValueError):
+        schemas.parse_resources(raw, _g(), include_paid=False, preferred_format="all")        # no grounding at all
+    with pytest.raises(ValueError):
+        schemas.parse_resources(raw, _g("b.org"), include_paid=False, preferred_format="all") # nothing survives
+    with pytest.raises(ValueError):
+        schemas.parse_resources("nope", _g("a.org"), include_paid=False, preferred_format="all")
+
+
+def test_resources_clean_markup_and_cap_at_six():
+    raw = _items(*[(f"<b>T{i}</b>", "article", f"https://a.org/{i}") for i in range(9)])
+    r = schemas.parse_resources(raw, _g("a.org"), include_paid=False, preferred_format="all")
+    assert len(r.resources) == 6 and r.resources[0].title == "T0"
+
+
+def test_resources_request_validation():
+    from schemas import ResourcesRequest
+    assert ResourcesRequest(topic="UPI scams").preferred_format == "all"
+    for bad in ({"topic": ""}, {"topic": "<b>x</b>"}, {"topic": "x", "preferred_format": "podcast"},
+                {"topic": "x", "duration_minutes": 0}, {"topic": "x", "depth_level": "god"}, {"topic": "x", "nope": 1}):
+        with pytest.raises(ValidationError):
+            ResourcesRequest(**bad)

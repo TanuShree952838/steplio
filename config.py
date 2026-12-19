@@ -53,6 +53,13 @@ class Settings:
     gemini_max_output_tokens: int = 4096
     gemini_max_concurrency: int = 8      # in-flight Gemini calls per instance
 
+    # --- resources ("Go Deeper"): Google Search grounding is billed per grounded call ---
+    resources_daily_limit: int = 200      # grounded calls per instance per UTC day
+    resources_rate_max: int = 5           # per client IP ...
+    resources_rate_window_s: int = 600    # ... per window
+    resources_cache_ttl_s: int = 21_600   # 6 h: the same topic costs nothing twice
+    resources_max_retries: int = 1        # retries of a billed call are kept low
+
     # --- input limits ------------------------------------------------------
     max_text_chars: int = 4_000
     max_attempt_chars: int = 1_000
@@ -91,6 +98,11 @@ class Settings:
             gemini_temperature=_float("GEMINI_TEMPERATURE", d.gemini_temperature, hi=2),
             gemini_max_output_tokens=_int("GEMINI_MAX_OUTPUT_TOKENS", d.gemini_max_output_tokens, lo=256, hi=32768),
             gemini_max_concurrency=_int("GEMINI_MAX_CONCURRENCY", d.gemini_max_concurrency, lo=1, hi=100),
+            resources_daily_limit=_int("RESOURCES_DAILY_LIMIT", d.resources_daily_limit, hi=100_000),
+            resources_rate_max=_int("RESOURCES_RATE_MAX", d.resources_rate_max, lo=1, hi=1000),
+            resources_rate_window_s=_int("RESOURCES_RATE_WINDOW_S", d.resources_rate_window_s, lo=1, hi=86_400),
+            resources_cache_ttl_s=_int("RESOURCES_CACHE_TTL_S", d.resources_cache_ttl_s, hi=604_800),
+            resources_max_retries=_int("RESOURCES_MAX_RETRIES", d.resources_max_retries, hi=3),
             max_text_chars=_int("MAX_TEXT_CHARS", d.max_text_chars, lo=100, hi=20_000),
             max_attempt_chars=_int("MAX_ATTEMPT_CHARS", d.max_attempt_chars, lo=100, hi=5_000),
             max_image_bytes=_int("MAX_IMAGE_BYTES", d.max_image_bytes, lo=1024, hi=20 * 1024 * 1024),

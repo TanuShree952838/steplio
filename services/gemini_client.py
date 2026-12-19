@@ -19,6 +19,7 @@ import logging
 import random
 import time
 from collections import OrderedDict
+from dataclasses import dataclass, field
 from typing import Any, Callable, Generic, Optional, TypeVar
 
 import httpx
@@ -33,6 +34,32 @@ log = logging.getLogger("stepcheck.gemini")
 T = TypeVar("T")
 
 _RETRYABLE_HTTP = {408, 425, 429, 500, 502, 503, 504}
+
+
+@dataclass
+class GroundingInfo:
+    """What Google Search actually returned for a grounded call."""
+    domains: set[str] = field(default_factory=set)       # hosts of the pages Gemini read
+    queries: list[str] = field(default_factory=list)
+    suggestions_html: str = ""                           # Google's required "Search Suggestions" widget
+
+
+def _extract_grounding(response: Any) -> GroundingInfo:
+    info = GroundingInfo()
+    candidates = getattr(response, "candidates", None) or []
+    meta = getattr(candidates[0], "grounding_metadata", None) if candidates else None
+    if meta is None:
+        return info
+    for chunk in getattr(meta, "grounding_chunks", None) or []:
+        web = getattr(chunk, "web", None)
+        host = (getattr(web, "domain", None) or getattr(web, "title", None) or "").strip().lower()
+        if host and "." in host:
+            info.domains.add(host.removeprefix("www."))
+    info.queries = [str(q)[:200] for q in (getattr(meta, "web_search_queries", None) or [])][:8]
+    entry = getattr(meta, "search_entry_point", None)
+    html = getattr(entry, "rendered_content", None) or ""
+    info.suggestions_html = html[:20_000] if isinstance(html, str) else ""
+    return info
 
 
 class UpstreamError(Exception):
@@ -61,10 +88,11 @@ class TTLCache(Generic[T]):
         self._data.move_to_end(key)
         return value
 
-    def set(self, key: str, value: T) -> None:
-        if self._ttl <= 0 or self._max <= 0:
+    def set(self, key: str, value: T, ttl: float | None = None) -> None:
+        ttl = self._ttl if ttl is None else ttl
+        if ttl <= 0 or self._max <= 0:
             return
-        self._data[key] = (self._clock() + self._ttl, value)
+        self._data[key] = (self._clock() + ttl, value)
         self._data.move_to_end(key)
         while len(self._data) > self._max:
             self._data.popitem(last=False)
@@ -120,12 +148,6 @@ class GeminiClient:
         ``parse`` must raise ``ValueError`` (``pydantic.ValidationError`` is one)
         for unusable output; that counts as a failed attempt and is retried.
         """
-        if cache_key:
-            hit = self._cache.get(cache_key)
-            if hit is not None:
-                log.info("gemini_cache_hit label=%s", label)
-                return hit.model_copy(deep=True) if hasattr(hit, "model_copy") else hit
-
         contents: list[Any] = [user]
         if image:
             contents.append(types.Part.from_bytes(data=image[0], mime_type=image[1]))
@@ -135,9 +157,63 @@ class GeminiClient:
             temperature=self._s.gemini_temperature,
             max_output_tokens=self._s.gemini_max_output_tokens,
         )
+        return await self._run(config, contents, lambda r: self._extract(r, parse),
+                               cache_key=cache_key, label=label)
+
+    async def generate_grounded(
+        self,
+        *,
+        system: str,
+        user: str,
+        parse: Callable[[Any, GroundingInfo], T],
+        cache_key: str | None = None,
+        cache_ttl: float | None = None,
+        max_retries: int | None = None,
+        label: str = "grounded",
+    ) -> T:
+        """Call Gemini with Google Search grounding and return ``parse(json, grounding)``.
+
+        The Gemini API does not allow JSON mode together with search tools, so the reply is
+        requested as JSON in the prompt and parsed leniently. Each grounded call is billed,
+        so callers pass a small ``max_retries`` and a long ``cache_ttl``.
+        """
+        config = types.GenerateContentConfig(
+            system_instruction=system,
+            tools=[types.Tool(google_search=types.GoogleSearch())],
+            temperature=self._s.gemini_temperature,
+            max_output_tokens=self._s.gemini_max_output_tokens,
+        )
+
+        def finish(response: Any) -> T:
+            return self._extract(response, lambda data: parse(data, _extract_grounding(response)))
+
+        return await self._run(config, [user], finish, cache_key=cache_key, cache_ttl=cache_ttl,
+                               max_retries=max_retries, label=label)
+
+    def is_cached(self, key: str) -> bool:
+        return self._cache.get(key) is not None
+
+    # -- shared call loop ----------------------------------------------------
+    async def _run(
+        self,
+        config: Any,
+        contents: list[Any],
+        finish: Callable[[Any], T],
+        *,
+        cache_key: str | None,
+        label: str,
+        cache_ttl: float | None = None,
+        max_retries: int | None = None,
+    ) -> T:
+        if cache_key:
+            hit = self._cache.get(cache_key)
+            if hit is not None:
+                log.info("gemini_cache_hit label=%s", label)
+                return hit.model_copy(deep=True) if hasattr(hit, "model_copy") else hit
 
         last_kind = "unavailable"
-        attempts = self._s.gemini_max_retries + 1
+        retries = self._s.gemini_max_retries if max_retries is None else max_retries
+        attempts = retries + 1
         for attempt in range(1, attempts + 1):
             started = time.monotonic()
             try:
@@ -148,11 +224,11 @@ class GeminiClient:
                         ),
                         timeout=self._s.gemini_timeout_s + 2,
                     )
-                result = self._extract(response, parse)
+                result = finish(response)
                 log.info("gemini_ok label=%s attempt=%d ms=%d", label, attempt,
                          (time.monotonic() - started) * 1000)
                 if cache_key:
-                    self._cache.set(cache_key, result)
+                    self._cache.set(cache_key, result, cache_ttl)
                 return result
             except UpstreamError as exc:
                 last_kind = exc.kind

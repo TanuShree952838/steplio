@@ -6,6 +6,7 @@ the static single-page frontend, so there is no CORS and nothing else to deploy.
   POST /api/analyze     topic (text and/or image) -> storyboard steps + diagram
   POST /api/check-step  verify a milestone attempt, or return a Socratic hint
   POST /api/teach-back  score the final sentence + per-step misconception radar
+  POST /api/resources   curated "Go Deeper" links via Google Search grounding
   POST /api/prompt-lab  upgrade a rough idea into a structured "gold" prompt
 
 The service is stateless. Session state lives in the browser; the only server
@@ -37,6 +38,7 @@ from schemas import (
     AnalyzeResponse,
     CheckStepRequest,
     PromptLabRequest,
+    ResourcesRequest,
     TeachBackRequest,
 )
 from services import mermaid_guard, prompts
@@ -73,6 +75,25 @@ class RateLimiter:
             return False
         recent.append(now)
         self._hits[key] = recent
+        return True
+
+
+class DailyCounter:
+    """Per-instance cap on billed calls per UTC day: a cost circuit breaker, not an accounting tool."""
+
+    def __init__(self, limit: int, clock=time.time):
+        self._limit, self._clock = limit, clock
+        self._day, self._used = self._today(), 0
+
+    def _today(self) -> int:
+        return int(self._clock() // 86_400)
+
+    def take(self) -> bool:
+        if self._today() != self._day:
+            self._day, self._used = self._today(), 0
+        if self._used >= self._limit:
+            return False
+        self._used += 1
         return True
 
 
@@ -155,6 +176,8 @@ def create_app(settings: Optional[Settings] = None, gemini: Optional[GeminiClien
         app.state.settings = s
         app.state.gemini = gemini or GeminiClient(s)
         app.state.limiter = RateLimiter(s.rate_limit_max, s.rate_limit_window_s)
+        app.state.resources_limiter = RateLimiter(s.resources_rate_max, s.resources_rate_window_s)
+        app.state.resources_budget = DailyCounter(s.resources_daily_limit)
         log.info("startup model=%s port=%s", s.gemini_model, s.port)
         yield
 
@@ -288,6 +311,28 @@ def create_app(settings: Optional[Settings] = None, gemini: Optional[GeminiClien
         key = _key("lab", req.idea, req.role, req.depth, req.format, req.tone, "|".join(req.guardrails))
         return await ai.generate(system=system, user=user, cache_key=key, label="promptlab",
                                  parse=lambda raw: schemas.parse_prompt_lab(raw, req.idea))
+
+    @app.post("/api/resources")
+    async def resources(req: ResourcesRequest, request: Request):
+        s, ai = guard(request)
+        # Grounded calls are billed, so they get their own, much stricter, limits.
+        if not request.app.state.resources_limiter.allow(client_ip(request, s.trusted_proxy_hops)):
+            raise HTTPException(status_code=429, detail="Too many resource searches. Please wait a few minutes.",
+                                headers={"Retry-After": str(s.resources_rate_window_s)})
+        depth = schemas.resolve_depth(req.depth_level, req.audience)
+        bucket = 5 if req.duration_minutes <= 5 else 30 if req.duration_minutes >= 30 else 15
+        key = _key("res", depth, str(bucket), " ".join(req.topic.lower().split()),
+                   req.preferred_format, str(req.include_paid))
+        if not ai.is_cached(key) and not request.app.state.resources_budget.take():
+            raise HTTPException(status_code=503, detail="Resource suggestions are at capacity for today. Try again tomorrow.",
+                                headers={"Retry-After": "3600"})
+        system, user = prompts.build_resources(req)
+        return await ai.generate_grounded(
+            system=system, user=user, cache_key=key, cache_ttl=s.resources_cache_ttl_s,
+            max_retries=s.resources_max_retries, label="resources",
+            parse=lambda raw, g: schemas.parse_resources(raw, g, include_paid=req.include_paid,
+                                                         preferred_format=req.preferred_format),
+        )
 
     app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
     return app

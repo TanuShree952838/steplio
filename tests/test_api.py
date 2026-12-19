@@ -3,7 +3,8 @@ import base64
 import pytest
 from google.genai import errors as genai_errors
 
-from conftest import ANALYZE_REPLY, PROMPT_LAB_REPLY, make_settings
+from conftest import (ANALYZE_REPLY, GROUNDED_DOMAINS, PROMPT_LAB_REPLY, RESOURCES_REPLY, GroundedReply,
+                      make_settings)
 from config import Settings
 from main import client_ip, create_app, decode_image
 
@@ -262,3 +263,65 @@ def test_settings_validate_environment(monkeypatch):
     monkeypatch.setenv("RATE_LIMIT_MAX", "0")
     with pytest.raises(RuntimeError, match="RATE_LIMIT_MAX"):
         Settings.from_env()
+
+
+# ---------------------------------------------------------------------------
+# Go Deeper
+# ---------------------------------------------------------------------------
+
+def grounded(data=RESOURCES_REPLY, domains=GROUNDED_DOMAINS):
+    return GroundedReply(data, domains=domains)
+
+
+def test_resources_returns_only_grounded_safe_links(api):
+    c, sdk = api([grounded()])
+    r = c.post("/api/resources", json={"topic": "Spot a UPI scam", "depth_level": "beginner",
+                                       "duration_minutes": 15, "preferred_format": "all", "include_paid": False})
+    assert r.status_code == 200, r.text
+    d = r.json()
+    assert [x["title"] for x in d["resources"]] == ["UPI safety in 8 minutes", "Cyber crime reporting portal"]
+    assert [x["type"] for x in d["resources"]] == ["youtube", "article"]
+    assert all(x["url"].startswith("https://") and not x["is_paid"] for x in d["resources"])
+    assert d["search_suggestions_html"] == "<div>Search suggestions</div>" and d["queries"] == ["q"]
+    cfg = sdk.calls[0]["config"]
+    assert cfg.tools[0].google_search is not None and cfg.response_mime_type is None
+    assert "Only return a URL you actually found" in cfg.system_instruction
+    assert "about 15 minutes" in sdk.calls[0]["contents"][0] and "free resources only" in sdk.calls[0]["contents"][0]
+
+
+def test_resources_include_paid_and_format(api):
+    c, _ = api([grounded()])
+    d = c.post("/api/resources", json={"topic": "UPI", "include_paid": True}).json()
+    assert any(x["is_paid"] and x["source"] == "Udemy" for x in d["resources"])
+    c2, _ = api([grounded()])
+    only = c2.post("/api/resources", json={"topic": "UPI", "include_paid": True, "preferred_format": "course"}).json()
+    assert [x["type"] for x in only["resources"]] == ["course"]
+
+
+def test_resources_repeat_is_cached_and_free_of_the_daily_budget(api):
+    c, sdk = api([grounded()], resources_daily_limit=1)
+    body = {"topic": "UPI  Scams", "duration_minutes": 14}
+    assert c.post("/api/resources", json=body).status_code == 200
+    again = c.post("/api/resources", json={**body, "topic": "upi scams", "duration_minutes": 11})   # same bucket
+    assert again.status_code == 200 and len(sdk.calls) == 1
+    other = c.post("/api/resources", json={"topic": "something else"})
+    assert other.status_code == 503 and "capacity" in other.json()["detail"] and len(sdk.calls) == 1
+
+
+def test_resources_have_their_own_strict_rate_limit(api):
+    c, _ = api([grounded()], resources_rate_max=2)
+    codes = [c.post("/api/resources", json={"topic": f"topic {i}"}).status_code for i in range(4)]
+    assert codes == [200, 200, 429, 429]
+
+
+def test_resources_ungrounded_answer_is_a_clean_502_not_fake_links(api):
+    c, sdk = api([GroundedReply(RESOURCES_REPLY, domains=())], gemini_max_retries=3, resources_max_retries=1)
+    r = c.post("/api/resources", json={"topic": "UPI"})
+    assert r.status_code == 502 and "resources" not in r.json() and len(sdk.calls) == 2   # billed retries capped
+
+
+@pytest.mark.parametrize("body", [{"topic": ""}, {"topic": "<script>x</script>"}, {"topic": "x", "preferred_format": "podcast"},
+                                  {"topic": "x", "include_paid": "maybe"}, {"topic": "x", "extra": 1}])
+def test_resources_validate_input(api, body):
+    c, sdk = api([grounded()])
+    assert c.post("/api/resources", json=body).status_code == 400 and not sdk.calls

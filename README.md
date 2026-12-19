@@ -157,6 +157,7 @@ Store the key once with `gcloud secrets create gemini-api-key --data-file=-` and
 | `/api/analyze` | POST | Topic (text and/or image) + `minutes` (5/15/30 → 3/4/5 steps) + `depth` → storyboard steps (`tag`, `icon`, `goal`, `hint`, `drill`) and a sanitized technical diagram |
 | `/api/check-step` | POST | Judge a milestone attempt, or with `request_hint: true` return a Socratic hint |
 | `/api/teach-back` | POST | Score the final sentence and return the per-step misconception radar |
+| `/api/resources` | POST | Go Deeper: 4-6 curated links via Gemini + Google Search grounding; only links on hosts Google Search returned are kept |
 | `/api/prompt-lab` | POST | Upgrade a rough idea into a structured "gold" prompt (sections, scores, weaknesses) |
 
 Errors are generic by design: `400` invalid input, `413` too large, `422` content blocked, `429` rate limited, `502/503/504` AI unavailable, bad or slow.
@@ -193,3 +194,11 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) for the full security notes.
 Gemini 4 Sprints — Google DeepMind & Google Cloud (18 Dec 2026)
 
 **Stack:** Python · FastAPI · Gemini · Mermaid.js · Tailwind CSS · Google Cloud Run
+
+
+## Go Deeper (grounded resources): cost and safety
+
+- Google Search grounding is **billed per grounded call, on top of tokens** (about $35 per 1,000 beyond a daily free allowance on Gemini 2.5 Flash; verify on the official pricing page before launch). It is the one feature that can break a small budget.
+- Guards: the result is cached for 6 h per topic/time/depth/format; a separate per-IP limit (`RESOURCES_RATE_MAX` per `RESOURCES_RATE_WINDOW_S`); a per-instance daily cap (`RESOURCES_DAILY_LIMIT`, cache hits are free); at most `RESOURCES_MAX_RETRIES` retries of a billed call. The cap is per instance, so keep `--max-instances` low.
+- Links are never trusted from the model: only https URLs whose host Google Search actually returned are kept; IP literals, credentials, redirects and non-YouTube "videos" are dropped. If nothing is grounded, the API returns an error instead of unverified links.
+- Google's Search Suggestions widget is shown in a script-less sandboxed iframe, as the grounding terms require.
