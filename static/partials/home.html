@@ -1,0 +1,157 @@
+  <!-- =================================================================== -->
+  <!-- A. HOME SCREEN (One screen, calm, zero scroll clutter)              -->
+  <!-- =================================================================== -->
+  <section id="home-view" class="flex-1 flex flex-col items-center justify-center py-8 sm:py-12 fade-slide-in">
+    <div class="w-full max-w-[1120px] grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-12 items-center">
+    <div class="space-y-6 min-w-0 w-full max-w-[640px] mx-auto lg:mx-0">
+
+      <!-- 1-Line Crisp Headline -->
+      <div class="space-y-2 text-center lg:text-left">
+        <h1 class="font-display text-3xl sm:text-4xl lg:text-[42px] leading-tight font-extrabold tracking-tight text-m3-text">
+          What do you want to <span class="text-m3-blue">master</span> today?
+        </h1>
+        <p class="text-sm sm:text-base text-m3-muted max-w-xl mx-auto lg:mx-0">Learn it in four visual steps, then prove you got it. Answers stay hidden until you try.</p>
+      </div>
+
+      <!-- Focused Omnibox Card -->
+      <div
+        id="omnibox-card"
+        class="bg-m3-surface border border-m3-border rounded-3xl shadow-m3-md p-4 sm:p-5 space-y-3.5 transition-colors focus-within:border-m3-blue"
+      >
+        <label for="topic-input" class="sr-only">Ask anything or paste what you're stuck on</label>
+        <textarea
+          id="topic-input"
+          rows="3"
+          maxlength="4000"
+          data-on-keydown="submitOnCtrlEnter"
+          placeholder="Ask anything, or paste what you're stuck on..."
+          class="w-full resize-none bg-transparent text-[15px] leading-relaxed text-m3-text placeholder:text-m3-muted/75 focus:outline-none"
+        ></textarea>
+
+        <!-- Image Thumbnail Preview -->
+        <div id="image-preview-wrap" class="hidden pt-2 border-t border-m3-border/70">
+          <div class="inline-flex items-center gap-2.5 p-1.5 pr-3 rounded-xl bg-m3-bg border border-m3-border">
+            <img id="image-preview-img" src="" alt="Uploaded preview" class="w-10 h-10 rounded-lg object-cover border border-m3-border" />
+            <div class="min-w-0">
+              <p id="image-preview-name" class="text-xs font-medium text-m3-text truncate max-w-[180px]"></p>
+              <p id="image-preview-size" class="text-[11px] text-m3-muted"></p>
+            </div>
+            <button type="button" data-action="clearUploadedImage" aria-label="Remove image" class="w-6 h-6 rounded-full inline-flex items-center justify-center text-m3-muted hover:text-m3-red">
+              <span class="material-symbols-outlined text-[16px]">close</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Compact Controls Row: Camera + Time (5m/15m/30m) + Depth (Beginner/Task-Ready/Pro) + Start -->
+        <div class="pt-3 border-t border-m3-border/80 flex flex-col gap-3">
+          <div class="flex flex-wrap items-center justify-between gap-2.5 text-xs">
+            <!-- Upload + Time -->
+            <div class="flex flex-wrap items-center gap-2">
+              <input type="file" id="image-file-input" accept="image/png,image/jpeg,image/webp" class="hidden" />
+              <button
+                type="button"
+                data-action="pickImage"
+                title="Upload handwritten notes, whiteboard sketch, or suspicious screenshot"
+                aria-label="Upload image"
+                class="w-8 h-8 rounded-full inline-flex items-center justify-center bg-m3-bg hover:bg-m3-blueSoft text-m3-muted hover:text-m3-blue border border-m3-border transition-colors"
+              >
+                <span class="material-symbols-outlined text-[18px]">photo_camera</span>
+              </button>
+
+              <div class="inline-flex items-center gap-1 bg-m3-bg px-2 py-1 rounded-full border border-m3-border">
+                <span class="text-m3-muted text-[11px] px-1">⏱</span>
+                <button type="button" data-dur="5" data-action="setDuration" data-args='[5]' class="dur-pill px-2 py-0.5 rounded-full text-xs transition-all">5m</button>
+                <button type="button" data-dur="15" data-action="setDuration" data-args='[15]' class="dur-pill px-2 py-0.5 rounded-full text-xs transition-all">15m</button>
+                <button type="button" data-dur="30" data-action="setDuration" data-args='[30]' class="dur-pill px-2 py-0.5 rounded-full text-xs transition-all">30m</button>
+              </div>
+            </div>
+
+            <!-- Depth -->
+            <div class="inline-flex items-center gap-1 bg-m3-bg px-2 py-1 rounded-full border border-m3-border">
+              <span class="text-m3-muted text-[11px] px-1">◐</span>
+              <button type="button" data-depth="beginner" data-action="setDepth" data-args='["beginner"]' class="depth-pill px-2.5 py-0.5 rounded-full text-xs transition-all">Beginner</button>
+              <button type="button" data-depth="task_ready" data-action="setDepth" data-args='["task_ready"]' class="depth-pill px-2.5 py-0.5 rounded-full text-xs transition-all">Task-Ready</button>
+              <button type="button" data-depth="pro" data-action="setDepth" data-args='["pro"]' class="depth-pill px-2.5 py-0.5 rounded-full text-xs transition-all">Pro</button>
+            </div>
+          </div>
+
+          <div class="flex items-center justify-between gap-2">
+            <span id="home-step-hint" class="text-[11px] text-m3-muted">4 visual steps · spoiler-free</span>
+            <button
+              type="button"
+              id="start-btn"
+              data-action="handleAnalyze"
+              class="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full text-xs sm:text-sm font-semibold text-white bg-m3-blue hover:bg-m3-blueHover shadow-m3-sm transition-all disabled:opacity-50"
+            >
+              <span>Start Visual Breakdown</span>
+              <span class="material-symbols-outlined text-[18px]">arrow_forward</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 4 Clean Starter Chips (Prefills & focuses input — never auto-starts) -->
+      <div class="flex flex-wrap items-center justify-center gap-2">
+        <button
+          type="button"
+          data-action="prefillChip" data-args='["Spot an AI voice clone or UPI QR payment scam",15,"beginner"]'
+          class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-medium bg-m3-surface border border-m3-border text-m3-text hover:border-m3-blue hover:bg-m3-blueSoft/40 shadow-m3-sm transition-all"
+        >
+          <span>🛡️</span><span>Spot an AI / UPI scam</span>
+        </button>
+        <button
+          type="button"
+          data-action="prefillChip" data-args='["Practice English pronunciation, syllable stress & daily vocab",15,"beginner"]'
+          class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-medium bg-m3-surface border border-m3-border text-m3-text hover:border-m3-blue hover:bg-m3-blueSoft/40 shadow-m3-sm transition-all"
+        >
+          <span>🗣️</span><span>English &amp; vocab</span>
+        </button>
+        <button
+          type="button"
+          data-action="prefillChip" data-args='["Baby & newborn speech routines (0\u201336 months)",15,"beginner"]'
+          class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-medium bg-m3-surface border border-m3-border text-m3-text hover:border-m3-blue hover:bg-m3-blueSoft/40 shadow-m3-sm transition-all"
+        >
+          <span>👶</span><span>Newborn speech</span>
+        </button>
+        <button
+          type="button"
+          data-action="prefillChip" data-args='["Debug p99 latency spikes in a RAG + tool-calling agent",15,"pro"]'
+          class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-medium bg-m3-surface border border-m3-border text-m3-text hover:border-m3-blue hover:bg-m3-blueSoft/40 shadow-m3-sm transition-all"
+        >
+          <span>⚙️</span><span>AI / FDE debug</span>
+        </button>
+      </div>
+
+    </div>
+
+    <!-- Right column: what a lesson looks like + resume strip -->
+    <aside class="space-y-4 min-w-0 w-full max-w-[520px] mx-auto lg:mx-0" aria-label="Preview of a lesson">
+      <div class="bg-m3-surface border border-m3-border rounded-3xl shadow-m3-md p-5 space-y-3" id="preview-card">
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <span class="w-8 h-8 rounded-xl bg-m3-redSoft text-m3-red inline-flex items-center justify-center"><span class="material-symbols-outlined text-[18px]" aria-hidden="true">gpp_maybe</span></span>
+            <div>
+              <p class="text-[10px] font-bold uppercase tracking-wide text-m3-muted">Sample lesson</p>
+              <p class="font-display text-sm font-bold text-m3-text">Spot an AI voice-clone scam</p>
+            </div>
+          </div>
+          <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-m3-greenSoft text-m3-green">Free</span>
+        </div>
+        <ol id="preview-steps" class="space-y-2"></ol>
+        <div class="flex items-center justify-between gap-2 pt-1">
+          <span class="text-[11px] text-m3-muted">4 steps · about 15 min</span>
+          <button type="button" id="preview-try" class="px-4 py-2 rounded-full text-xs font-semibold text-white bg-m3-blue hover:bg-m3-blueHover shadow-m3-sm">Try this lesson</button>
+        </div>
+      </div>
+      <div id="continue-strip" class="hidden bg-m3-surface border border-m3-border rounded-2xl shadow-m3-sm px-4 py-3 flex items-center gap-3">
+        <span class="w-9 h-9 rounded-full bg-m3-blueSoft text-m3-blue inline-flex items-center justify-center shrink-0"><span class="material-symbols-outlined text-[18px]" aria-hidden="true">play_arrow</span></span>
+        <div class="min-w-0 flex-1">
+          <p class="text-[10px] font-bold uppercase tracking-wide text-m3-muted">Continue where you left off</p>
+          <p id="continue-title" class="text-sm font-semibold text-m3-text truncate"></p>
+          <p id="continue-meta" class="text-[11px] text-m3-muted"></p>
+        </div>
+        <button type="button" id="continue-btn" class="px-4 py-2 rounded-full text-xs font-semibold text-white bg-m3-blue hover:bg-m3-blueHover shrink-0">Resume</button>
+      </div>
+    </aside>
+    </div>
+  </section>

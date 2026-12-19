@@ -69,7 +69,7 @@ flowchart TD
 | **Spoiler-free hints** | Hint prompt explicitly instructs Gemini to ask a Socratic question, never reveal the answer |
 | **Mermaid fallback** | `mermaid.render()` errors caught; raw code shown in `<pre>` — demo never crashes |
 | **VAPT-hardened backend** | No wildcard CORS, security headers middleware, rate limiting, no `str(e)` in responses, startup secret validation |
-| **Zero cold-start** | `--min-instances 1` on Cloud Run; demo-safe |
+| **Scale to zero** | `--min-instances 0` on Cloud Run to fit the $5/month budget (cold start is a few seconds) |
 | **Single-service deploy** | FastAPI serves both API and static HTML — no CDN, no separate frontend build |
 
 ---
@@ -85,7 +85,7 @@ stepcheck/
 │   ├── prompts.py         # Audience-aware Socratic + Mermaid prompt builders
 │   └── mermaid_guard.py   # Parses and re-emits Mermaid in a safe canonical form
 ├── main.py                # FastAPI app: routes, middleware, health, static serving
-├── static/index.html      # Single-page app (live mode; add ?mock=1 for the offline demo)
+├── static/                # Single-page app: index.html shell, partials/, css/, js/ (see Frontend layout; add ?mock=1 for the offline demo)
 ├── tests/                 # pytest suite (fake Gemini, no network or key needed)
 ├── requirements.txt       # Pinned runtime deps
 ├── requirements-dev.txt   # + pytest
@@ -157,6 +157,10 @@ Store the key once with `gcloud secrets create gemini-api-key --data-file=-` and
 | `/api/analyze` | POST | Topic (text and/or image) + `minutes` (5/15/30 → 3/4/5 steps) + `depth` → storyboard steps (`tag`, `icon`, `goal`, `hint`, `drill`) and a sanitized technical diagram |
 | `/api/check-step` | POST | Judge a milestone attempt, or with `request_hint: true` return a Socratic hint |
 | `/api/teach-back` | POST | Score the final sentence and return the per-step misconception radar |
+| `/library`, `/about`, `/history`, `/prompt-lab` | GET | Pages of the single-page app (same `index.html`, so refresh and deep links work) |
+| `/api/capabilities` | GET | `{"tts": bool}`: whether server voices are enabled |
+| `/api/tts` | POST | Optional server text-to-speech. 404 unless `TTS_PROVIDER` names a registered provider (see `services/tts.py`) |
+| `/api/resources` | POST | Go Deeper: 4-6 curated links via Gemini + Google Search grounding; only links on hosts Google Search returned are kept |
 | `/api/prompt-lab` | POST | Upgrade a rough idea into a structured "gold" prompt (sections, scores, weaknesses) |
 
 Errors are generic by design: `400` invalid input, `413` too large, `422` content blocked, `429` rate limited, `502/503/504` AI unavailable, bad or slow.
@@ -193,3 +197,76 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) for the full security notes.
 Gemini 4 Sprints — Google DeepMind & Google Cloud (18 Dec 2026)
 
 **Stack:** Python · FastAPI · Gemini · Mermaid.js · Tailwind CSS · Google Cloud Run
+
+
+## Go Deeper (grounded resources): cost and safety
+
+- Google Search grounding is **billed per grounded call, on top of tokens** (about $35 per 1,000 beyond a daily free allowance on Gemini 2.5 Flash; verify on the official pricing page before launch). It is the one feature that can break a small budget.
+- Guards: the result is cached for 6 h per topic/time/depth/format; a separate per-IP limit (`RESOURCES_RATE_MAX` per `RESOURCES_RATE_WINDOW_S`); a per-instance daily cap (`RESOURCES_DAILY_LIMIT`, cache hits are free); at most `RESOURCES_MAX_RETRIES` retries of a billed call. The cap is per instance, so keep `--max-instances` low.
+- Links are never trusted from the model: only https URLs whose host Google Search actually returned are kept; IP literals, credentials, redirects and non-YouTube "videos" are dropped. If nothing is grounded, the API returns an error instead of unverified links.
+- Google's Search Suggestions widget is shown in a script-less sandboxed iframe, as the grounding terms require.
+
+
+## Frontend layout
+
+No build step. The server builds the page once at start-up from `static/index.html` (shell) plus `static/partials/*.html` (one file per screen), so a refresh or deep link is a single document. JavaScript is plain classic scripts sharing one global scope, loaded in dependency order (listed in `index.html`). Layers depend downward only: `core` and `data` know nothing of features; `features` and `views` use them.
+
+```
+static/
+├── index.html            shell: <head>, script order, @include markers
+├── partials/             header, home, status (loading + error), workspace, prompt-lab,
+│                         english-coach, baby-speech, library, history, about, footer
+├── css/app.css           global styles Tailwind utilities cannot express
+└── js/
+    ├── core/             infrastructure (actions.js: declarative events, see below)
+    │   ├── tailwind-config.js  design tokens      ├── config.js    ?mock=1 flag
+    │   ├── errors.js    global error banner       ├── state.js     shared UI state
+    │   ├── resilience.js staged progress, Retry   ├── api.js       /api/* contract
+    │   └── router.js    History-API routes
+    ├── data/             static data only
+    │   ├── assets.js (inline SVG)  ├── catalog.js (library)
+    │   ├── fallbacks.js (sample lessons for the AI-failure path)
+    │   └── mock-scenarios.js (offline demo)
+    ├── views/home.js     home controls and nav highlighting
+    ├── features/         one file per capability
+    │   ├── upload, analyze, storyboard, coach, go-deeper
+    │   ├── prompt-lab, english-coach, baby-speech
+    │   ├── library ("Include paid" starts off), history (streaks, export/import)
+    │   ├── tts (natural voice, player), tools (Calendar/Meet), ui (rail, takeaway, About)
+    ├── app.js            shared utilities and first-paint init
+    ├── actions-registry.js  maps every data-action name to its function (allowlist)
+    └── start.js          starts the router; the last script on the page
+```
+
+**No inline scripts or handlers.** Markup uses `data-action="name" data-args='[...]'` (or `data-on-input` / `data-on-change` / `data-on-keydown`); `core/actions.js` runs only names registered in `actions-registry.js`. That is why the Content-Security-Policy has no `'unsafe-inline'` for scripts. To add a control: write the function, register it, use `data-action` in the partial. A test fails if markup uses an unregistered name.
+
+Progress lives in `localStorage` key `stepcheck_history_v1`. There are no accounts. Imported files are treated as untrusted and re-validated field by field.
+
+## Manual test checklist (local)
+
+Run: `GEMINI_API_KEY=<real key> TRUSTED_PROXY_HOPS=0 python -m uvicorn main:app --port 8000`, then open http://127.0.0.1:8000. Add `?mock=1` for the offline demo.
+
+1. **AI failure**: stop the server or use a bad key, press Start. You see staged progress, then "Retry" and "Load Sample Breakdown". The sample works fully offline.
+2. **Library**: `/library` (reload it too). "Include paid" is off, so only free lessons show. Change search, category and level: it stays off. Turn it on: paid links appear after the free lessons.
+3. **Voice**: English & vocab chip, press Listen. Use pause and 0.85x / 1x / 1.2x in the bottom player.
+4. **History**: finish a lesson (sample is fine). The flame count becomes 1. Open `/history`: stats, calendar, the lesson. Leave a lesson half done, then Resume it from `/history` or the home strip. Export, clear, import.
+5. **About**: `/about` and the "What's next" footer link.
+6. **Prompt Lab with the AI down**: shows an inline error with "Try again" and "Use offline version".
+7. **Mobile**: narrow the window to about 360px on every page; nothing should scroll sideways.
+
+
+## Phase 3: Vertex AI, Firestore and the cost breaker (local)
+
+- Local with an AI Studio key: `GEMINI_API_KEY=... python -m uvicorn main:app`.
+- Local with Vertex: `gcloud auth application-default login`, then `GEMINI_BACKEND=vertex GOOGLE_CLOUD_PROJECT=<id> python -m uvicorn main:app`.
+- Shared state: `STATE_BACKEND=firestore`. The Firestore emulator is not installed here, so the Firestore adapter is tested against a fake client only.
+- `GET /api/capacity` tells the UI whether AI lessons are available. `POST /internal/budget-alert` is off unless `BUDGET_ALERT_AUDIENCE` and `BUDGET_INVOKER_EMAIL` are set.
+- All variables are listed in `.env.example`. Run the tests with `pytest tests -q`.
+
+## Tool integrations (MCP-style, no sign-in)
+
+- `tools/base.py` (`BaseToolAdapter`), `tools/registry.py` (`ToolRegistry`), `tools/calendar_tool.py`, `tools/gmeet_tool.py`, `tools/ics.py` (sanitising and .ics building).
+- `GET /api/tools` lists manifests (`name`, `description`, `inputSchema`, per-action schemas, `mode`, `configured`, `status`). `POST /api/tools/{tool}/execute` with `{action, params}` returns `{ok, data, mode, error}`. Params are validated against the action's schema (400 on failure, field names only).
+- Calendar: a Google Calendar link and an .ics file (10-minute reminder). Meet: an honest `Demo / Not Connected` stub, no link is created. Nothing is stored and nobody is invited.
+- `MCP_CALENDAR_ENABLED` / `MCP_GMEET_ENABLED` make the server refuse to start until a live adapter exists. To add one, subclass `BaseToolAdapter`, return `True` from `has_live_adapter()`, and implement `run()`.
+- UI: "Schedule Study Session" in the lesson takeaway (defaults to tomorrow 18:00 local time, 15 or 30 min) and a "Connect tools" panel on `/history`. Code: `static/js/features/tools.js`.

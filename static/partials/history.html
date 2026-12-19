@@ -1,0 +1,55 @@
+  <!-- =================================================================== -->
+  <!-- H. HISTORY & STREAK (own page at /history, saved on this device)    -->
+  <!-- =================================================================== -->
+  <section id="history-view" class="hidden pb-12 fade-slide-in">
+    <div class="py-6">
+      <h1 class="font-display text-2xl sm:text-3xl font-bold text-m3-text tracking-tight">Your history</h1>
+      <p class="text-sm text-m3-muted mt-1">Lessons, streak and progress are saved in this browser only.</p>
+    </div>
+    <p id="hist-storage-warning" class="hidden mb-4 px-4 py-3 rounded-2xl bg-m3-amberSoft border border-m3-amber/40 text-xs text-m3-amberText"></p>
+
+    <div class="grid grid-cols-2 lg:grid-cols-4 gap-3" id="hist-stats"></div>
+
+    <div id="tools-panel" class="mt-5 bg-m3-surface border border-m3-border rounded-3xl p-5 shadow-m3-sm"></div>
+
+    <div class="mt-5 grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+      <div class="lg:col-span-5 bg-m3-surface border border-m3-border rounded-3xl p-5 shadow-m3-sm">
+        <div class="flex items-center justify-between mb-3">
+          <button type="button" id="cal-prev" aria-label="Previous month" class="w-8 h-8 rounded-full hover:bg-m3-bg text-m3-muted">&lsaquo;</button>
+          <h2 id="cal-title" class="font-display text-sm font-bold text-m3-text"></h2>
+          <button type="button" id="cal-next" aria-label="Next month" class="w-8 h-8 rounded-full hover:bg-m3-bg text-m3-muted">&rsaquo;</button>
+        </div>
+        <div id="cal-grid" class="grid grid-cols-7 gap-1 text-center text-[11px]"></div>
+        <p class="text-[11px] text-m3-muted mt-3">Green days have at least one completed lesson. Days follow your local time zone.</p>
+      </div>
+
+      <div class="lg:col-span-7 space-y-5">
+        <div class="bg-m3-surface border border-m3-border rounded-3xl p-5 shadow-m3-sm">
+          <h2 class="font-display text-sm font-bold text-m3-text mb-3">Continue where you left off</h2>
+          <div id="hist-inprogress" class="space-y-2"></div>
+        </div>
+        <div class="bg-m3-surface border border-m3-border rounded-3xl p-5 shadow-m3-sm">
+          <h2 class="font-display text-sm font-bold text-m3-text mb-3">Past lessons</h2>
+          <div id="hist-done" class="space-y-2"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="mt-5 bg-m3-surface border border-m3-border rounded-3xl p-5 shadow-m3-sm space-y-4">
+      <div>
+        <h2 class="font-display text-sm font-bold text-m3-text">Your data</h2>
+        <p class="text-xs text-m3-muted mt-1 max-w-2xl">Everything here lives on this device. Export it to back it up or move it to another browser, then import it there. stepcheck keeps no copy.</p>
+      </div>
+      <div class="flex flex-wrap items-center gap-2.5">
+        <button type="button" id="hist-export" class="px-4 py-2 rounded-full text-xs font-semibold text-white bg-m3-blue hover:bg-m3-blueHover">Export JSON</button>
+        <button type="button" id="hist-import-btn" class="px-4 py-2 rounded-full text-xs font-semibold bg-m3-surface border border-m3-border hover:border-m3-blue">Import JSON</button>
+        <input type="file" id="hist-import-file" accept="application/json,.json" class="hidden" />
+        <button type="button" id="hist-clear" class="px-4 py-2 rounded-full text-xs font-medium text-m3-red hover:bg-m3-redSoft">Clear all history</button>
+        <span id="hist-msg" class="text-xs text-m3-muted" role="status" aria-live="polite"></span>
+      </div>
+      <div class="flex flex-wrap items-center gap-3 pt-3 border-t border-m3-border">
+        <button type="button" disabled aria-disabled="true" class="px-4 py-2 rounded-full text-xs font-semibold bg-m3-bg border border-m3-border text-m3-muted cursor-not-allowed">Cloud Sync (Coming Soon)</button>
+        <p class="text-xs text-m3-muted flex-1 min-w-[220px]">There are no accounts yet, so nothing is uploaded. Your progress stays on this device. If sync arrives later it will be optional and opt-in.</p>
+      </div>
+    </div>
+  </section>

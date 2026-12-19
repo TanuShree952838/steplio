@@ -1,0 +1,42 @@
+  <!-- =================================================================== -->
+  <!-- F. EXPLORE LIBRARY (own page at /library)                           -->
+  <!-- =================================================================== -->
+  <section id="library-view" class="hidden pb-10 fade-slide-in">
+    <div class="py-6">
+      <h1 class="font-display text-2xl sm:text-3xl font-bold text-m3-text tracking-tight">Explore Library</h1>
+      <p class="text-sm text-m3-muted mt-1 max-w-2xl">Free lessons come first. Pick one and it opens in Learn &amp; Check, ready to start. Paid courses on other sites stay hidden unless you switch "Include paid" on.</p>
+    </div>
+
+    <div id="lib-filterbar" class="sticky top-14 z-20 -mx-4 lg:-mx-6 px-4 lg:px-6 py-3 bg-m3-bg/95 backdrop-blur border-b border-m3-border space-y-2.5">
+      <div class="flex flex-wrap items-center gap-2.5">
+        <div class="relative flex-1 min-w-[180px] max-w-md">
+          <svg class="w-4 h-4 text-m3-muted absolute left-3 top-1/2 -translate-y-1/2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+          <label for="lib-search" class="sr-only">Search lessons</label>
+          <input type="search" id="lib-search" maxlength="80" placeholder="Search lessons..." class="w-full pl-9 pr-3 py-2 rounded-full text-sm bg-m3-surface border border-m3-border focus:outline-none focus:border-m3-blue" />
+        </div>
+        <div id="lib-levels" class="inline-flex items-center gap-1 bg-m3-surface p-0.5 rounded-full border border-m3-border" role="group" aria-label="Level"></div>
+        <label class="inline-flex items-center gap-2 text-xs font-medium text-m3-text cursor-pointer select-none ml-auto">
+          <span>Include paid</span>
+          <button type="button" id="lib-paid-toggle" role="switch" aria-checked="false" aria-label="Include paid courses" class="relative w-10 h-6 rounded-full bg-m3-border transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-m3-blue">
+            <span class="absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-white shadow transition-transform" id="lib-paid-knob"></span>
+          </button>
+        </label>
+      </div>
+      <div id="lib-cats" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar" role="group" aria-label="Category"></div>
+    </div>
+
+    <p id="lib-count" class="text-xs text-m3-muted mt-4" aria-live="polite"></p>
+    <div id="lib-grid" class="mt-3 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+    <div id="lib-empty" class="hidden mt-10 text-center space-y-3">
+      <p class="text-sm text-m3-muted">No lessons match these filters.</p>
+      <button type="button" id="lib-clear" class="px-4 py-2 rounded-full text-xs font-semibold bg-m3-surface border border-m3-border hover:border-m3-blue">Clear filters</button>
+    </div>
+    <div id="lib-paid-section" class="hidden mt-8 space-y-3">
+      <div class="flex items-center gap-2">
+        <h2 class="font-display text-base font-bold text-m3-text">Paid courses on other sites</h2>
+        <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-m3-amberSoft text-m3-amberText">External</span>
+      </div>
+      <p class="text-xs text-m3-muted">These open a search on the provider's site. stepcheck does not sell or endorse them, so check reviews and the price before you pay.</p>
+      <div id="lib-paid-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+    </div>
+  </section>

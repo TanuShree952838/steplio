@@ -1,5 +1,5 @@
 # Runtime dependencies, fully pinned for Python 3.12 (the Docker image). Regenerate with:
-#   pip install fastapi uvicorn google-genai pydantic httpx && pip freeze
+#   pip install fastapi uvicorn google-genai google-cloud-firestore pydantic httpx && pip freeze
 # Audit with: pip-audit -r requirements.txt
 annotated-doc==0.0.7
 annotated-types==0.8.0
@@ -11,15 +11,23 @@ click==8.5.1
 cryptography==51.0.1
 distro==1.9.0
 fastapi==0.168.3
+google-api-core==2.46.2
 google-auth==2.63.7
+google-cloud-core==2.9.2
+google-cloud-firestore==2.34.3
 google-genai==3.11.1
+googleapis-common-protos==1.76.0
+grpcio-status==1.86.1
+grpcio==1.86.1
 h11==0.16.0
-httpcore==1.0.9
 httpcore2==2.18.1
-httpx==0.29.0
+httpcore==1.0.9
 httpx2==2.18.1
+httpx==0.29.0
 idna==3.22
 opentelemetry-api==1.46.2
+proto-plus==1.29.0
+protobuf==7.37.1
 pyasn1==0.6.5
 pyasn1_modules==0.4.2
 pycparser==3.12

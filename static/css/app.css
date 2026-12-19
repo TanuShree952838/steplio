@@ -1,0 +1,64 @@
+/* Global styles. Tailwind (CDN) supplies utilities; this file holds what utilities cannot. */
+body {
+  background-color: #F8F9FA;
+  color: #202124;
+  font-family: 'Plus Jakarta Sans', Inter, system-ui, -apple-system, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+.material-symbols-outlined {
+  font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+  user-select: none;
+  vertical-align: middle;
+}
+.icon-filled {
+  font-variation-settings: 'FILL' 1, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+}
+
+.shimmer {
+  background: linear-gradient(90deg, #F1F3F4 25%, #E8EAED 50%, #F1F3F4 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.4s ease-in-out infinite;
+}
+@keyframes shimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+.fade-slide-in {
+  animation: fadeSlideIn 0.22s cubic-bezier(0.2, 0, 0, 1);
+}
+@keyframes fadeSlideIn {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* Fog-of-war blur on locked storyboard cards */
+.fog-blur {
+  filter: blur(4px);
+  user-select: none;
+}
+
+/* Interactive Mermaid canvas */
+#diagram-viewport {
+  cursor: grab;
+  touch-action: none;
+}
+#diagram-viewport:active { cursor: grabbing; }
+#diagram-stage {
+  transform-origin: center center;
+  transition: transform 0.12s ease-out;
+}
+#diagram-stage.is-dragging { transition: none; }
+#diagram-stage svg {
+  max-width: 100%;
+  height: auto;
+}
+.canvas-grid {
+  background-color: #FFFFFF;
+  background-image: radial-gradient(#E8EAED 1px, transparent 1px);
+  background-size: 16px 16px;
+}
+
+.no-scrollbar::-webkit-scrollbar { display: none; }
+.no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }

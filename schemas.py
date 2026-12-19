@@ -10,8 +10,10 @@ Two directions, two postures:
 """
 from __future__ import annotations
 
+import ipaddress
 import random
 import re
+from urllib.parse import urlsplit, urlunsplit
 from typing import Annotated, Any, Literal, Optional
 
 from pydantic import (
@@ -426,3 +428,144 @@ def parse_prompt_lab(raw: Any, idea: str) -> PromptLabResponse:
         sections=sections,
         gold_prompt="\n\n".join(f"{s.tag}\n{s.body}" for s in sections),
     )
+
+
+# ---------------------------------------------------------------------------
+# Go Deeper: curated resources (Google Search grounding)
+# ---------------------------------------------------------------------------
+
+ResourceType = Literal["youtube", "article", "book", "course"]
+ResourceFormat = Literal["all", "youtube", "article", "book", "course"]
+
+_TYPE_ALIASES = {
+    "video": "youtube", "yt": "youtube", "youtube_video": "youtube", "playlist": "youtube",
+    "docs": "article", "doc": "article", "documentation": "article", "blog": "article",
+    "guide": "article", "tutorial": "article", "page": "article", "website": "article",
+    "ebook": "book", "e-book": "book", "textbook": "book",
+    "class": "course", "mooc": "course", "lecture": "course",
+}
+_YOUTUBE_HOSTS = {"youtube.com", "m.youtube.com", "music.youtube.com", "youtu.be"}
+_PAID_HOSTS = {"udemy.com", "skillshare.com", "masterclass.com", "pluralsight.com",
+               "oreilly.com", "amazon.com", "amazon.in", "audible.com"}
+_BLOCKED_HOSTS = {"vertexaisearch.cloud.google.com"}   # grounding redirect wrapper, not a real source
+
+
+class ResourcesRequest(_Request):
+    topic: SafeText = Field(min_length=1, max_length=200)
+    audience: Optional[Audience] = None
+    depth_level: Optional[Depth] = None
+    duration_minutes: int = Field(default=15, ge=1, le=120)
+    preferred_format: ResourceFormat = "all"
+    include_paid: bool = False
+
+
+def clean_host(host: str) -> str:
+    return host.lower().removeprefix("www.")
+
+
+def safe_resource_url(raw: Any) -> Optional[str]:
+    """Return a normalized https URL, or None if it could be unsafe or is not a public web page."""
+    if not isinstance(raw, str):
+        return None
+    raw = raw.strip()
+    if not raw or len(raw) > 500 or re.search(r"[\s\x00-\x1f\x7f]", raw):
+        return None
+    try:
+        parts = urlsplit(raw)
+        host = (parts.hostname or "").lower()
+        port = parts.port
+    except ValueError:
+        return None
+    if parts.scheme != "https" or not host or parts.username or parts.password or port not in (None, 443):
+        return None
+    if "." not in host or host in _BLOCKED_HOSTS or host.endswith((".local", ".internal", ".localhost")):
+        return None
+    try:
+        ipaddress.ip_address(host)
+        return None                                        # IP literals are never a learning resource
+    except ValueError:
+        pass
+    return urlunsplit(("https", host, parts.path or "/", parts.query, ""))
+
+
+class Resource(_Response):
+    title: _text(140)
+    type: ResourceType
+    is_paid: bool = False
+    source: _text(80) = ""
+    url: str
+    why_it_fits: _text(200) = ""
+
+
+class ResourcesResponse(_Response):
+    resources: list[Resource] = Field(min_length=1, max_length=6)
+    search_suggestions_html: str = ""      # Google's required "Search Suggestions" widget, rendered sandboxed
+    queries: list[_text(200)] = Field(default_factory=list)
+
+
+def _host_is_grounded(host: str, grounded: set[str]) -> bool:
+    return any(host == d or host.endswith("." + d) for d in grounded)
+
+
+def parse_resources(raw: Any, grounding: Any, *, include_paid: bool, preferred_format: str) -> ResourcesResponse:
+    """Keep only resources that are real, safe, grounded in Google Search results and wanted.
+
+    A link survives only if its host is one of the domains Google Search actually returned;
+    anything the model made up (or wrapped in a redirect) is dropped, never "repaired".
+    """
+    items = raw.get("resources") if isinstance(raw, dict) else raw
+    if not isinstance(items, list):
+        raise ValueError("model output has no resource list")
+    if not grounding.domains:
+        raise ValueError("no grounded sources: refusing to return unverified links")
+
+    kept: list[Resource] = []
+    seen: set[str] = set()
+    for item in items:
+        if not isinstance(item, dict):
+            continue
+        url = safe_resource_url(item.get("url"))
+        if not url:
+            continue
+        host = clean_host(urlsplit(url).hostname or "")
+        if not _host_is_grounded(host, grounding.domains):
+            continue
+        kind = re.sub(r"[\s-]+", "_", str(item.get("type") or "").strip().lower())
+        kind = _TYPE_ALIASES.get(kind, kind)
+        if kind not in ("youtube", "article", "book", "course"):
+            continue
+        if (kind == "youtube") != (host in _YOUTUBE_HOSTS):   # a "video" must be on YouTube and vice versa
+            continue
+        key = url.rstrip("/")
+        if key in seen:
+            continue
+        paid = bool(item.get("is_paid")) or host in _PAID_HOSTS
+        if paid and not include_paid:
+            continue
+        if preferred_format != "all" and kind != preferred_format:
+            continue
+        try:
+            kept.append(Resource(title=item.get("title"), type=kind, is_paid=paid,
+                                 source=item.get("source"), url=url, why_it_fits=item.get("why_it_fits")))
+        except ValidationError:
+            continue
+        if not kept[-1].title:
+            kept.pop()
+            continue
+        seen.add(key)
+        if len(kept) == 6:
+            break
+    if not kept:
+        raise ValueError("no usable grounded resources")
+    return ResourcesResponse(resources=kept, search_suggestions_html=grounding.suggestions_html,
+                             queries=grounding.queries)
+
+
+# ---------------------------------------------------------------------------
+# Optional server text-to-speech
+# ---------------------------------------------------------------------------
+
+class TTSRequest(_Request):
+    text: SafeText = Field(min_length=1, max_length=2000)   # the tighter TTS_MAX_CHARS limit is applied in the route
+    lang: str = Field(default="en-US", pattern=r"^[a-z]{2,3}(-[A-Za-z]{2,4})?$", max_length=10)
+    speed: float = Field(default=1.0, ge=0.5, le=2.0)

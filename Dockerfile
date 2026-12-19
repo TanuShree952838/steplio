@@ -17,6 +17,7 @@ WORKDIR /app
 COPY --from=build /opt/venv /opt/venv
 COPY config.py schemas.py main.py ./
 COPY services ./services
+COPY tools ./tools
 COPY static ./static
 USER app
 EXPOSE 8080
