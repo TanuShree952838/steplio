@@ -24,6 +24,16 @@ const state = {
   teachBackMastered: false,
   teachBackScore: null,
   currentNodeIdx: 0,
+  triedOptions: [], chosenOption: [],       // scenario steps: wrong picks so far, and the right one once found
+  aiPlanOpen: { lesson: false, prompt: false },   // the "How AI approached this" panels start closed
+  viewIdx: 0,            // the step on screen (can be one already finished); currentNodeIdx is the first one still open
+  summaryOpen: false,
+  railOpen: false,
+  hintLevel: [],
+  tryOpen: [],
+  revealed: [],
+  flowSeen: [],
+  burstSeen: [],
   completedNodes: [],
   attempts: [],
   hintsShown: [],
@@ -33,7 +43,7 @@ const state = {
   microDrillVisible: [],
   teachBackDone: false,
   clarityDismissed: false,
-  canvasView: 'storyboard',
+  canvasView: 'lesson',
   showMermaidRaw: false,
   zoom: 1,
   panX: 0,

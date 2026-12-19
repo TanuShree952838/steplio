@@ -71,9 +71,9 @@ def _fold(line: str) -> str:
 def build_ics(title: str, start: datetime, end: datetime, description: str, alarm_minutes: int = 10, now: datetime | None = None) -> str:
     now = now or datetime.now(timezone.utc)
     lines = [
-        "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//stepcheck//study session//EN", "CALSCALE:GREGORIAN", "METHOD:PUBLISH",
+        "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Steplio//study session//EN", "CALSCALE:GREGORIAN", "METHOD:PUBLISH",
         "BEGIN:VEVENT",
-        f"UID:{uuid.uuid4()}@stepcheck.invalid",
+        f"UID:{uuid.uuid4()}@steplio.invalid",
         f"DTSTAMP:{now.strftime('%Y%m%dT%H%M%SZ')}",
         f"DTSTART:{stamp(start)}",
         f"DTEND:{stamp(end)}",

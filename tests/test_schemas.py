@@ -216,3 +216,124 @@ def test_resources_request_validation():
                 {"topic": "x", "duration_minutes": 0}, {"topic": "x", "depth_level": "god"}, {"topic": "x", "nope": 1}):
         with pytest.raises(ValidationError):
             ResourcesRequest(**bad)
+
+
+# ---------------------------------------------------------------- teach, show, try fields
+def _step(**kw):
+    base = {"title": "T", "goal": "G", "summary": "Short summary."}
+    base.update(kw)
+    return schemas.Step.model_validate(base)
+
+
+def test_step_keeps_the_teaching_fields_and_cleans_them():
+    s = _step(concept="Teach <b>this</b>.", analogy="Like a key.", key_point="Remember.", explain="Because.",
+              hints=["Nudge", "Clue", "Walkthrough", "extra fourth"],
+              visual_flow=[{"icon": "PHONE", "label": "Call <i>in</i>", "kind": "start"}, {"icon": "nonsense", "label": "Stop", "kind": "weird"},
+                           {"icon": "check", "label": "Done", "kind": "good"}])
+    assert s.concept == "Teach this." and s.hints == ["Nudge", "Clue", "Walkthrough"]
+    assert [(n.icon, n.label, n.kind) for n in s.visual_flow] == [("phone", "Call in", "start"), ("bulb", "Stop", "step"), ("check", "Done", "good")]
+
+
+def test_old_style_steps_still_work_and_are_backfilled():
+    s = _step(hint="Old single hint")
+    assert s.hints == ["Old single hint"] and s.concept == "Short summary." and s.visual_flow == [] and s.analogy == ""
+    assert _step(hints=["First"]).hint == "First"
+
+
+@pytest.mark.parametrize("flow", ["not a list", [], [{"label": "only one"}], [{"label": ""}, {"label": ""}], [1, 2, 3], None])
+def test_unusable_visual_flow_is_dropped_not_fatal(flow):
+    assert _step(visual_flow=flow).visual_flow == []
+
+
+def test_visual_flow_is_capped_at_four_nodes_and_hints_at_three():
+    s = _step(visual_flow=[{"label": f"n{i}"} for i in range(9)], hints=[f"h{i}" for i in range(9)])
+    assert len(s.visual_flow) == 4 and len(s.hints) == 3
+
+
+def test_teaching_text_is_length_limited():
+    s = _step(concept="x" * 2000, analogy="y" * 2000, explain="z" * 2000, hints=["h" * 2000])
+    assert len(s.concept) == 560 and len(s.analogy) == 260 and len(s.explain) == 520 and len(s.hints[0]) == 260
+
+
+# ---- story strip and "how AI approached this" ----------------------------------------------------------------
+from schemas import AnalyzeResponse, PromptLabResponse, SCENE_KEYS, parse_prompt_lab  # noqa: E402
+
+
+def _lesson(**extra):
+    step = {"title": "T", "goal": "G", "concept": "c"}
+    return AnalyzeResponse.model_validate({"topic_title": "x", "steps": [step, step, step], "teach_back_prompt": "p", **extra})
+
+
+def _frame(scene="shopkeeper", metaphor="m"):
+    return {"title": "t", "metaphor": metaphor, "svg_scene": scene, "caption": "c"}
+
+
+def test_story_needs_exactly_three_frames_and_known_scenes():
+    ok = _lesson(story_frames=[_frame(), _frame("<script>alert(1)</script>"), _frame("doorkey")])
+    assert [f.svg_scene for f in ok.story_frames] == ["shopkeeper", "idea", "doorkey"]   # unknown name becomes the default picture
+    assert _lesson(story_frames=[_frame(), _frame()]).story_frames == []
+    assert _lesson(story_frames=[_frame(), _frame(), _frame(metaphor="")]).story_frames == []
+    assert _lesson(story_frames="nope").story_frames == [] and _lesson().story_frames == []
+    assert "idea" in SCENE_KEYS
+
+
+def test_ai_plan_is_cleaned_capped_and_optional():
+    plan = {"steps": ["<b>one</b>", "two", "", "three", "4", "5", "6", "7"], "tradeoff": "x" * 999, "pitch_30s": "Say this."}
+    p = _lesson(ai_plan=plan).ai_plan
+    assert p.steps[0] == "one" and len(p.steps) == 6 and len(p.tradeoff) == 320
+    assert _lesson(ai_plan={"steps": ["only one"], "pitch_30s": "x"}).ai_plan is None      # too thin: dropped, lesson still valid
+    assert _lesson(ai_plan="junk").ai_plan is None and _lesson().ai_plan is None
+
+
+def test_prompt_lab_carries_the_plan_when_valid():
+    raw = {"sections": [{"tag": "TASK", "body": "a"}, {"tag": "ROLE", "body": "b"}, {"tag": "CONTEXT", "body": "c"}],
+           "ai_plan": {"steps": ["a", "b"], "tradeoff": "t", "pitch_30s": "p"}}
+    assert parse_prompt_lab(raw, "idea").ai_plan.pitch_30s == "p"
+    raw["ai_plan"] = {"steps": ["a"]}
+    assert parse_prompt_lab(raw, "idea").ai_plan is None
+
+
+# ---- teach first: article, scenario, theory vs practice, check ---------------------------------------------------
+def _tstep(**kw):
+    return Step.model_validate({"title": "T", **kw})
+
+
+def test_old_style_step_gets_an_article_and_a_check_built_from_its_fields():
+    s = _tstep(goal="Explain X.", concept="First idea.", analogy="Like a key.", key_point="Keep it.", explain="Because.")
+    assert s.mode == "teach_first" and s.situation is None
+    assert s.mini_article.headline == "T" and s.mini_article.paragraphs == ["First idea.", "Like a key."]
+    assert s.check.question == "Explain X." and s.check.correct_explanation == "Because."
+
+
+def test_new_style_step_needs_no_goal_or_concept_and_backfills_them():
+    s = _tstep(mini_article={"paragraphs": ["Para **one**.", "Para two.", "Three.", "Four dropped."], "bullets": ["a"]},
+              check={"question": "Why?", "options_or_rubric": ["a", {"text": "b", "ok": True}, "", 5], "correct_explanation": "Because.",
+                     "common_mistake_explanation": "Mixing it up."})
+    assert len(s.mini_article.paragraphs) == 3 and s.concept == "Para **one**." and s.goal == "Why?" and s.explain == "Because."
+    assert [o.text for o in s.check.options_or_rubric] == ["a", "b"]
+
+
+def test_scenario_needs_a_usable_situation_or_falls_back_to_the_article():
+    good = {"context": "You get a call.", "dilemma": "What now?", "options": [{"text": "a", "ok": False, "why": "no"}, {"text": "b", "ok": True, "why": "yes"}]}
+    assert _tstep(goal="g", mode="scenario_star", situation=good).mode == "scenario_star"
+    for bad in ({**good, "options": [{"text": "only", "ok": True}]},                      # one option
+                {**good, "options": [{"text": "a", "ok": True}, {"text": "b", "ok": True}]},   # no wrong option
+                {**good, "options": [{"text": "a", "ok": False}, {"text": "b", "ok": False}]}, # no right option
+                {**good, "context": ""}, "junk"):
+        s = _tstep(goal="g", mode="scenario_star", situation=bad)
+        assert s.mode == "teach_first" and s.situation is None
+    assert _tstep(goal="g", mode="<script>").mode == "teach_first"
+
+
+def test_theory_vs_practice_must_be_complete_and_junk_blocks_never_fail_the_tstep():
+    assert _tstep(goal="g", theory_vs_practice={"rule_name": "R", "in_theory": "T", "in_practice": "P"}).theory_vs_practice.rule_name == "R"
+    assert _tstep(goal="g", theory_vs_practice={"rule_name": "R", "in_theory": "T"}).theory_vs_practice is None
+    s = _tstep(goal="g", mini_article="nope", situation=7, theory_vs_practice=[], check="x")
+    assert s.mini_article is None and s.situation is None and s.theory_vs_practice is None and s.check.question == "g"
+
+
+def test_markup_in_new_fields_is_stripped_and_lengths_are_capped():
+    s = _tstep(goal="g", mini_article={"headline": "<b>H</b>", "paragraphs": ["<script>x</script>" + "a" * 900]},
+              check={"question": "q", "correct_explanation": "c" * 900})
+    assert s.mini_article.headline == "H" and "<" not in s.mini_article.paragraphs[0] and len(s.mini_article.paragraphs[0]) == 640
+    assert len(s.check.correct_explanation) == 480

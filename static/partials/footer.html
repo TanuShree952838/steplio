@@ -1,6 +1,57 @@
-<!-- Quiet Minimal Footer -->
-<footer class="py-3 px-4 text-center text-[11px] text-m3-muted flex flex-wrap items-center justify-center gap-3">
-  <a href="/about#whats-next" data-nav="/about#whats-next" class="hover:text-m3-blue underline underline-offset-2">
-    What's next
-  </a>
+<!-- ===================================================================== -->
+<!-- SITE FOOTER: brand + three link columns, then a quiet bottom bar        -->
+<!-- ===================================================================== -->
+<footer class="mt-16 border-t border-m3-border bg-white/60">
+  <div class="max-w-[1360px] mx-auto px-4 lg:px-6 pt-12 pb-8">
+    <div class="grid grid-cols-2 lg:grid-cols-[1.5fr_1fr_1fr_1fr] gap-x-6 gap-y-10">
+      <div class="col-span-2 lg:col-span-1 max-w-sm space-y-4">
+        <a href="/" data-nav="/" class="inline-flex items-center gap-2.5 rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-m3-blue" aria-label="Steplio home">
+          <span class="w-8 h-8 rounded-[10px] bg-m3-text text-white inline-flex items-center justify-center" aria-hidden="true">
+            <svg viewBox="0 0 24 24" class="w-[18px] h-[18px]" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19h5v-5h5V9"/><path d="m14.5 4.5 2 2 3.5-3.5" stroke="#8AB4F8"/><path d="M4 19h16" opacity=".35"/></svg>
+          </span>
+          <span class="font-display font-extrabold text-[17px] tracking-[-0.03em] text-m3-text">Steplio</span>
+        </a>
+        <p class="text-sm text-m3-muted leading-relaxed">Bite-sized visual learning with spoiler-free checks. Free-first, no sign-up required.</p>
+        <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full border border-m3-border bg-white text-[11px] font-medium text-m3-muted">
+          <svg viewBox="0 0 24 24" class="w-3.5 h-3.5 text-m3-green" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>
+          Guest-only · Data stays on your device
+        </span>
+      </div>
+
+      <nav aria-label="Product">
+        <h2 class="footer-h">Product</h2>
+        <ul class="footer-list">
+          <li><a href="/" data-nav="/">Learn &amp; Check</a></li>
+          <li><a href="/library" data-nav="/library">Explore Library</a></li>
+          <li><a href="/prompt-lab" data-nav="/prompt-lab">Prompt Lab</a></li>
+          <li><a href="/history" data-nav="/history">History &amp; Streaks</a></li>
+        </ul>
+      </nav>
+
+      <nav aria-label="Resources">
+        <h2 class="footer-h">Resources</h2>
+        <ul class="footer-list">
+          <li><a href="/about" data-nav="/about">How It Works</a></li>
+          <li><a href="/#preview-card" data-nav="/#preview-card">Sample Topics</a></li>
+          <li><a href="/history#tools-panel" data-nav="/history#tools-panel">Integrations (Calendar / Meet)</a></li>
+          <li><a href="/history#hist-export" data-nav="/history#hist-export">Export Data (JSON)</a></li>
+        </ul>
+      </nav>
+
+      <nav aria-label="Trust and info">
+        <h2 class="footer-h">Trust &amp; Info</h2>
+        <ul class="footer-list">
+          <li><a href="/about#privacy" data-nav="/about#privacy">Privacy &amp; Anonymous Mode</a></li>
+          <li><a href="/about#ai-transparency" data-nav="/about#ai-transparency">AI Transparency</a></li>
+          <li><a href="/about#free-first" data-nav="/about#free-first">Free-First Policy <span class="text-m3-muted/80">(“Include paid” off by default)</span></a></li>
+          <li><a href="/about#feedback" data-nav="/about#feedback">Feedback / Report Issue</a></li>
+        </ul>
+      </nav>
+    </div>
+
+    <div class="mt-10 pt-5 border-t border-m3-border flex flex-wrap items-center justify-between gap-3 text-xs text-m3-muted">
+      <p>© 2026 Steplio</p>
+      <p id="site-credit">Developed by <a href="https://www.linkedin.com/in/tanushree--sharma/" target="_blank" rel="noopener noreferrer" class="font-semibold text-m3-text hover:text-m3-blue underline-offset-2 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-m3-blue rounded">Tanushree Sharma</a></p>
+    </div>
+  </div>
 </footer>

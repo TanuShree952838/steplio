@@ -19,6 +19,7 @@ tailwind.config = {
           amberSoft: '#FEF7E0',
           red: '#D93025',
           redSoft: '#FCE8E6',
+              purple: '#9334E6',
         },
       },
       fontFamily: {

@@ -1,6 +1,12 @@
 /* Wires every data-action name used in the markup to its function. Loaded after all feature modules.
    Add a new interactive control by registering its function here and using data-action in the partial. */
 StepcheckActions.register({
+  // voice and tone (audio player), story/diagram mode, "How AI approached this"
+  ttsToggle: () => StepcheckTTS.toggle(), ttsStop: () => StepcheckTTS.stop(), setTtsSpeed: (x) => StepcheckTTS.setSpeed(x),
+  setTone: (k) => StepcheckTTS.setTone(k), setVoice: (c) => StepcheckTTS.setVoice(c.el.value),
+  setShowMode: (m) => setShowMode(m), toggleAiPlan: (w) => toggleAiPlan(w),
+  // site header
+  toggleMenu: () => StepcheckChrome.toggleMenu(), startLearning: () => StepcheckChrome.startLearning(),
   // navigation and home
   goHome: (clear) => goHome(clear), setDuration: (m) => setDuration(m), setDepth: (d) => setDepth(d),
   prefillChip: (t, m, d) => prefillChip(t, m, d), setCanvasView: (v) => setCanvasView(v),
@@ -17,6 +23,9 @@ StepcheckActions.register({
   handleTeachBack: () => handleTeachBack(), retryTeachBack: () => retryTeachBack(), improveExplanationInPromptLab: () => improveExplanationInPromptLab(),
   answerMicroDrill: (i, o) => answerMicroDrill(i, o), handleHint: (i) => handleHint(i), handleCheckStep: (i) => handleCheckStep(i),
   showMicroDrill: (i) => { state.microDrillVisible[i] = true; renderMilestones(); },
+  // lesson stage: teach, show, try, and moving on
+  chooseOption: (i, o) => chooseOption(i, o), openTry: (i) => openTry(i), revealAnswer: (i) => revealAnswer(i), continueStep: (i) => continueStep(i), completeLesson: () => completeLesson(),
+  goToStep: (i) => goToStep(i), openSummary: () => openSummary(), toggleRail: () => toggleRail(), replayFlow: (i) => replayFlow(i),
   setAttempt: (i, c) => { state.attempts[i] = c.el.value; },
   // go deeper
   setResourceCost: (free) => setResourceCost(free), setAutoPaidFromInput: (c) => setAutoPaid(c.el.checked),

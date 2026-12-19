@@ -36,7 +36,7 @@ class GoogleCalendarTool(BaseToolAdapter):
             raise ToolError("title cannot be empty")
         notes = ics.clean_notes(params.get("notes", ""), 500)
         start, end = ics.window(params["start_iso"], params["duration_minutes"])
-        details = (notes + "\n\n" if notes else "") + "Planned with stepcheck."
+        details = (notes + "\n\n" if notes else "") + "Planned with Steplio."
         return {
             "event": {"title": title, "start": ics.stamp(start), "end": ics.stamp(end), "duration_minutes": params["duration_minutes"], "notes": notes},
             "google_calendar_url": ics.calendar_url(title, start, end, details),

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Bootstrap the Google Cloud resources for stepcheck. Safe to re-run: every step checks first.
+# Bootstrap the Google Cloud resources for Steplio. Safe to re-run: every step checks first.
 #
 #   PROJECT_ID=my-project BILLING_ACCOUNT=XXXXXX-XXXXXX-XXXXXX ./infra/setup.sh
 #   DRY_RUN=1 PROJECT_ID=my-project ./infra/setup.sh      # print what would run, change nothing
@@ -14,7 +14,7 @@ REGION="${REGION:-asia-south1}"
 BUDGET_USD="${BUDGET_USD:-5}"
 BILLING_ACCOUNT="${BILLING_ACCOUNT:-}"
 DRY_RUN="${DRY_RUN:-0}"
-APP="stepcheck"
+APP="steplio"
 
 RUN_SA="${APP}-run"            # identity of the Cloud Run service
 BUILD_SA="${APP}-build"        # identity of Cloud Build
@@ -68,12 +68,12 @@ g services enable \
 say "Artifact Registry repository ($REGION)"
 if exists artifacts repositories describe "$APP" --location="$REGION"; then echo "exists"; else
   g artifacts repositories create "$APP" --repository-format=docker --location="$REGION" \
-    --description="stepcheck container images"
+    --description="Steplio container images"
 fi
 
 # ---------------------------------------------------------------------------
 say "Service accounts (no keys are ever created)"
-for pair in "$RUN_SA|stepcheck Cloud Run runtime" "$BUILD_SA|stepcheck Cloud Build" "$BUDGET_SA|stepcheck budget-alert invoker"; do
+for pair in "$RUN_SA|Steplio Cloud Run runtime" "$BUILD_SA|Steplio Cloud Build" "$BUDGET_SA|Steplio budget-alert invoker"; do
   name="${pair%%|*}"; label="${pair#*|}"
   if exists iam service-accounts describe "${name}@${PROJECT_ID}.iam.gserviceaccount.com"; then echo "$name exists"; else
     g iam service-accounts create "$name" --display-name="$label"

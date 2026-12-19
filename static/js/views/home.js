@@ -27,7 +27,7 @@ function updateTopNav(mode) {
   document.querySelectorAll('a.nav-link[data-nav]').forEach((a) => {
     const on = a.dataset.nav.split('#')[0] === path;
     if (a.id === 'streak-pill') return;
-    a.className = `nav-link shrink-0 px-2.5 sm:px-3 py-1.5 rounded-full text-xs sm:text-[13px] transition-all ${on ? 'font-semibold bg-m3-blueSoft text-m3-blue' : 'font-medium text-m3-muted hover:text-m3-text hover:bg-m3-bg'}`;
+    a.classList.toggle('is-active', on);
     if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
   });
 }

@@ -1,4 +1,4 @@
-# stepcheck.dev: Architecture Notes
+# Steplio: Architecture Notes
 
 ## Service topology
 
@@ -74,9 +74,9 @@ No error response contains upstream text, tracebacks, or the caller's input.
 - Fog-of-war needs a flowchart; the prompt demands one and the fallback guarantees one.
 - Retries add latency in the worst case: up to `(retries + 1) x timeout` plus backoff. Keep Cloud Run `--timeout` above that.
 
-## Security status against the VAPT rulebook (section 13 of the eNACH summary)
+## Security checklist (VAPT-style)
 
-Verified on 18 Dec 2026 against the pinned Python 3.12 set. "N/A" means the app is anonymous by design.
+Last checked 19 Dec 2026 against the pinned Python 3.12 set. "N/A" means the app is anonymous by design.
 
 | Rule | Status | Evidence |
 |---|---|---|
@@ -91,12 +91,10 @@ Verified on 18 Dec 2026 against the pinned Python 3.12 set. "N/A" means the app 
 | Short-lived JWTs, service secrets, webhooks | N/A | None exist |
 | No docs, admin, health detail or debug routes | Met | Docs/OpenAPI off (404); `/health` returns status and time only |
 | Exact-origin CORS, HttpOnly cookies | Met | Same-origin, no CORS, no cookies |
-| CSP with nonce, no `unsafe-inline` / `unsafe-eval` | **Partly** | No `unsafe-eval`. `unsafe-inline` remains for scripts and styles |
+| Strict CSP, no `unsafe-eval` | Met for scripts | `script-src` has no `'unsafe-inline'` or `'unsafe-eval'`: no inline scripts or handlers (`data-action` + `actions-registry.js`). `style-src` keeps `'unsafe-inline'` because the Tailwind CDN injects styles at runtime |
 | Audit privileged actions | N/A | No privileged actions |
 | Flags that open behaviour ignored outside local dev | Met | None server-side (`?mock=1` only swaps the browser to built-in demo data) |
 | CI gates: secret scan, dependency audit, lint, image scan | **Partly** | `pip-audit` clean on the pinned set; manual secret grep clean. No CI pipeline, gitleaks, hadolint or trivy run yet |
 
-Open items: (1) a nonce-based CSP needs the inline script and every `onclick=` moved to a static file with event
-delegation, plus Tailwind compiled at build time instead of the Play CDN; (2) wire `pip-audit`, a secret scanner
-and an image scan into CI; (3) guardrail G19 (no emoji or decorative Unicode) is violated by the deliberate emoji in
-the UI; it is not part of section 13, so it is left as a product decision.
+Open items: (1) compile Tailwind at build time so `style-src` can drop `'unsafe-inline'` too; (2) wire `pip-audit`, a
+secret scanner and an image scan into CI; (3) the UI uses deliberate emoji; that is a product decision, not a security rule.

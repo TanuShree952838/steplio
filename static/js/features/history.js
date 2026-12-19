@@ -76,18 +76,62 @@
   const str = (v, max) => (typeof v === 'string' ? v.replace(/[<>\u0000-\u001f]/g, ' ').trim().slice(0, max) : '');
   const num = (v, lo, hi, dflt) => (Number.isFinite(v) && v >= lo && v <= hi ? v : dflt);
   const MASTERY = ['in_progress', 'shaky', 'solid', 'mastered'];
+  const FLOW_ICON_NAMES = Object.keys(typeof FLOW_EMOJI !== 'undefined' ? FLOW_EMOJI : {});
 
   function cleanStep(s) {
     return {
       id: 0, tag: ['trick', 'flag', 'safe', 'concept'].includes(s && s.tag) ? s.tag : 'concept',
       icon: ['scammer', 'siren', 'shield', 'lightbulb', 'magnifier', 'rocket'].includes(s && s.icon) ? s.icon : 'lightbulb',
       title: str(s && s.title, 140), summary: str(s && s.summary, 600), goal: str(s && s.goal, 300), hint: str(s && s.hint, 300),
+      mode: s && s.mode === 'scenario_star' ? 'scenario_star' : 'teach_first',
+      mini_article: cleanArticle(s && s.mini_article), situation: cleanSituation(s && s.situation),
+      theory_vs_practice: cleanTheory(s && s.theory_vs_practice), check: cleanCheck(s && s.check),
+      concept: str(s && s.concept, 700), analogy: str(s && s.analogy, 320), key_point: str(s && s.key_point, 200), explain: str(s && s.explain, 640),
+      hints: Array.isArray(s && s.hints) ? s.hints.slice(0, 3).map((h) => str(h, 320)).filter(Boolean) : [],
+      visual_flow: Array.isArray(s && s.visual_flow)
+        ? s.visual_flow.slice(0, 4).map((f) => ({ icon: FLOW_ICON_NAMES.includes(f && f.icon) ? f.icon : 'bulb', label: str(f && f.label, 40), kind: ['start', 'step', 'warn', 'bad', 'good'].includes(f && f.kind) ? f.kind : 'step' })).filter((f) => f.label)
+        : [],
       keywords: Array.isArray(s && s.keywords) ? s.keywords.slice(0, 12).map((k) => str(k, 30)).filter(Boolean) : [],
       node_ids: [],
       drill: s && s.drill && Array.isArray(s.drill.opts)
         ? { q: str(s.drill.q, 300), exp: str(s.drill.exp, 300), opts: s.drill.opts.slice(0, 4).map((o) => ({ l: str(o && o.l, 160), ok: Boolean(o && o.ok) })) }
         : { q: '', opts: [], exp: '' },
     };
+  }
+
+  function cleanArticle(a) {
+    if (!a || typeof a !== 'object') return null;
+    const paragraphs = Array.isArray(a.paragraphs) ? a.paragraphs.slice(0, 3).map((p) => str(p, 700)).filter(Boolean) : [];
+    if (!paragraphs.length) return null;
+    return { headline: str(a.headline, 120), paragraphs, bullets: Array.isArray(a.bullets) ? a.bullets.slice(0, 4).map((b) => str(b, 160)).filter(Boolean) : [] };
+  }
+  function cleanSituation(x) {
+    if (!x || typeof x !== 'object' || !Array.isArray(x.options)) return null;
+    const options = x.options.slice(0, 4).map((o) => ({ text: str(o && o.text, 200), ok: Boolean(o && o.ok), why: str(o && o.why, 360) })).filter((o) => o.text);
+    const ctx = str(x.context, 420);
+    return ctx && options.length >= 2 && options.some((o) => o.ok) && options.some((o) => !o.ok) ? { context: ctx, dilemma: str(x.dilemma, 260), options } : null;
+  }
+  function cleanTheory(t) {
+    if (!t || typeof t !== 'object') return null;
+    const r = { rule_name: str(t.rule_name, 100), in_theory: str(t.in_theory, 400), in_practice: str(t.in_practice, 400) };
+    return r.rule_name && r.in_theory && r.in_practice ? r : null;
+  }
+  function cleanCheck(c) {
+    if (!c || typeof c !== 'object') return null;
+    const rub = Array.isArray(c.options_or_rubric) ? c.options_or_rubric.slice(0, 4).map((o) => str(typeof o === 'string' ? o : o && o.text, 220)).filter(Boolean) : [];
+    return { question: str(c.question, 360), options_or_rubric: rub, correct_explanation: str(c.correct_explanation, 520), common_mistake_explanation: str(c.common_mistake_explanation, 520) };
+  }
+  function cleanStory(frames) {
+    if (!Array.isArray(frames) || frames.length !== 3) return [];
+    const scenes = Object.keys(typeof STORY_SCENES !== 'undefined' ? STORY_SCENES : {});
+    const out = frames.map((f) => ({ title: str(f && f.title, 60), metaphor: str(f && f.metaphor, 200), svg_scene: scenes.includes(f && f.svg_scene) ? f.svg_scene : 'idea', caption: str(f && f.caption, 180) }));
+    return out.every((f) => f.metaphor) ? out : [];
+  }
+  function cleanPlan(p) {
+    if (!p || typeof p !== 'object') return null;
+    const steps = Array.isArray(p.steps) ? p.steps.slice(0, 6).map((x) => str(x, 180)).filter(Boolean) : [];
+    const pitch = str(p.pitch_30s, 400);
+    return steps.length >= 2 && pitch ? { steps, tradeoff: str(p.tradeoff, 380), pitch_30s: pitch } : null;
   }
 
   function cleanResume(r) {
@@ -101,10 +145,12 @@
         topic_title: str(r.analysis.topic_title, 140) || 'Lesson', clarity_check: null, steps,
         teach_back_prompt: str(r.analysis.teach_back_prompt, 300), teach_back_keywords: [],
         mermaid_code: null,                      // never restore diagram source from storage
+        story_frames: cleanStory(r.analysis.story_frames), ai_plan: cleanPlan(r.analysis.ai_plan),
       },
       completedNodes: arr(r.completedNodes, Boolean), attempts: arr(r.attempts, (v) => str(v, 2000)),
       hintsShown: arr(r.hintsShown, (v) => str(v, 400)), failCounts: arr(r.failCounts, (v) => num(v, 0, 99, 0)),
       usedHintOrRetry: arr(r.usedHintOrRetry, Boolean), currentNodeIdx: num(r.currentNodeIdx, 0, n - 1, 0),
+      hintLevel: arr(r.hintLevel, (v) => num(v, 0, 3, 0)), tryOpen: arr(r.tryOpen, Boolean), revealed: arr(r.revealed, Boolean),
       teachBackDone: Boolean(r.teachBackDone), teachBackMastered: Boolean(r.teachBackMastered),
     };
   }
@@ -147,6 +193,7 @@
     return {
       analysis: state.analysis, completedNodes: state.completedNodes.slice(), attempts: state.attempts.slice(), hintsShown: state.hintsShown.slice(),
       failCounts: state.failCounts.slice(), usedHintOrRetry: state.usedHintOrRetry.slice(), currentNodeIdx: state.currentNodeIdx,
+      hintLevel: state.hintLevel.slice(), tryOpen: state.tryOpen.slice(), revealed: state.revealed.slice(),
       teachBackDone: state.teachBackDone, teachBackMastered: state.teachBackMastered,
     };
   }
@@ -203,7 +250,8 @@
     ['completedNodes', 'attempts', 'hintsShown', 'failCounts', 'usedHintOrRetry', 'currentNodeIdx', 'teachBackDone', 'teachBackMastered'].forEach((k) => { state[k] = r[k]; });
     state.stepFeedback = Array(r.analysis.steps.length).fill(null);
     state.microDrillVisible = Array(r.analysis.steps.length).fill(false);
-    state.clarityDismissed = true; state.canvasView = 'storyboard'; state.showMermaidRaw = false;
+    state.clarityDismissed = true; state.canvasView = 'lesson'; state.showMermaidRaw = false;
+    initLessonUi(r.analysis.steps.length, { hintLevel: r.hintLevel, tryOpen: r.tryOpen, revealed: r.revealed, viewIdx: r.currentNodeIdx });
     setDuration(s.minutes); setDepth(s.depth);
     resetResources();
     await renderWorkspace();
@@ -348,10 +396,10 @@
 
   // ---------------- export / import ----------------
   function exportJson() {
-    const payload = JSON.stringify({ app: 'stepcheck', v: 1, exportedAt: new Date().toISOString(), sessions: data.sessions }, null, 2);
+    const payload = JSON.stringify({ app: 'steplio', v: 1, exportedAt: new Date().toISOString(), sessions: data.sessions }, null, 2);
     const url = URL.createObjectURL(new Blob([payload], { type: 'application/json' }));
     const a = document.createElement('a');
-    a.href = url; a.download = `stepcheck-history-${dayKey(new Date())}.json`;
+    a.href = url; a.download = `steplio-history-${dayKey(new Date())}.json`;
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
     say(`Exported ${data.sessions.length} item${data.sessions.length === 1 ? '' : 's'}.`);
@@ -359,7 +407,7 @@
 
   function importObject(obj) {
     const clean = sanitizeAll(obj);
-    if (!clean) throw new Error('This is not a stepcheck history file.');
+    if (!clean) throw new Error('This is not a Steplio history file.');
     let added = 0, updated = 0;
     clean.sessions.forEach((inc) => {
       const cur = find(inc.id);
@@ -372,7 +420,7 @@
 
   async function importFile(file) {
     if (!file) return;
-    if (file.size > MAX_IMPORT_BYTES) { say('That file is too large to be a stepcheck export.'); return; }
+    if (file.size > MAX_IMPORT_BYTES) { say('That file is too large to be a Steplio export.'); return; }
     try {
       const r = importObject(JSON.parse(await file.text()));
       say(`Imported ${r.added} new and updated ${r.updated}.`);
@@ -398,7 +446,7 @@
 
   load();
   wrap('applyAnalysis', begin);
-  ['handleCheckStep', 'handleHint', 'handleTeachBack', 'answerMicroDrill'].forEach((n) => wrap(n, save));
+  ['handleCheckStep', 'handleHint', 'handleTeachBack', 'answerMicroDrill', 'revealAnswer', 'completeLesson', 'openTry', 'chooseOption'].forEach((n) => wrap(n, save));
   document.addEventListener('visibilitychange', () => { if (document.hidden) try { save(); } catch (_e) { /* ignore */ } });
   $('hist-export').onclick = exportJson;
   $('hist-import-btn').onclick = () => $('hist-import-file').click();

@@ -51,7 +51,8 @@ def test_analyze_returns_the_frontend_contract(api):
                                      "audience": "engineer"})
     assert r.status_code == 200, r.text
     d = r.json()
-    assert set(d) == {"topic_title", "clarity_check", "steps", "teach_back_prompt", "mermaid_code"}
+    assert set(d) == {"topic_title", "clarity_check", "steps", "teach_back_prompt", "mermaid_code", "story_frames", "ai_plan"}
+    assert len(d["story_frames"]) == 3 and d["ai_plan"]["pitch_30s"]
     assert d["mermaid_code"].startswith("flowchart TD")
     assert "click" not in d["mermaid_code"] and "<b>" not in d["mermaid_code"]
     steps = d["steps"]
@@ -335,7 +336,7 @@ def test_resources_validate_input(api, body):
 def test_spa_routes_serve_the_app(api, path):
     c, _ = api([])
     r = c.get(path)
-    assert r.status_code == 200 and "text/html" in r.headers["content-type"] and "stepcheck" in r.text
+    assert r.status_code == 200 and "text/html" in r.headers["content-type"] and "Steplio" in r.text
     assert "Content-Security-Policy" in r.headers
 
 
@@ -486,3 +487,17 @@ def test_go_deeper_never_turns_paid_on_by_itself():
     assert "autoPaid: false" in (root / "js/features/go-deeper.js").read_text()
     box = [l for l in (root / "partials/workspace.html").read_text().splitlines() if 'id="res-autopaid"' in l]
     assert len(box) == 1 and " checked" not in box[0]
+
+
+def test_tts_passes_pitch_only_to_providers_that_accept_it():
+    class WithPitch(FakeTTS):
+        async def synthesize(self, text, lang, speed, pitch):
+            self.last = (lang, speed, pitch)
+            return b"RIFF", "audio/wav"
+    prov = WithPitch()
+    with _tts_client(prov) as c:
+        r = c.post("/api/tts", json={"text": "Namaste", "lang": "hi-IN", "speed": 0.9, "pitch": 1.05})
+        assert r.status_code == 200 and prov.last == ("hi-IN", 0.9, 1.05)
+    with _tts_client(FakeTTS()) as c:            # an older provider without pitch keeps working
+        assert c.post("/api/tts", json={"text": "hi", "pitch": 1.2}).status_code == 200
+        assert c.post("/api/tts", json={"text": "hi", "pitch": 9}).status_code == 400
