@@ -325,3 +325,106 @@ def test_resources_ungrounded_answer_is_a_clean_502_not_fake_links(api):
 def test_resources_validate_input(api, body):
     c, sdk = api([grounded()])
     assert c.post("/api/resources", json=body).status_code == 400 and not sdk.calls
+
+
+# ---------------------------------------------------------------------------
+# SPA routes and optional TTS
+# ---------------------------------------------------------------------------
+
+@pytest.mark.parametrize("path", ["/", "/library", "/about", "/history", "/prompt-lab"])
+def test_spa_routes_serve_the_app(api, path):
+    c, _ = api([])
+    r = c.get(path)
+    assert r.status_code == 200 and "text/html" in r.headers["content-type"] and "stepcheck" in r.text
+    assert "Content-Security-Policy" in r.headers
+
+
+def test_unknown_page_is_404_and_docs_stay_off(api):
+    c, _ = api([])
+    assert c.get("/nope").status_code == 404 and c.get("/docs").status_code == 404
+
+
+def test_static_js_modules_are_served(api):
+    c, _ = api([])
+    for f in ("fallbacks.js", "resilience.js"):
+        r = c.get(f"/static/js/{f}")
+        assert r.status_code == 200 and "javascript" in r.headers["content-type"]
+
+
+def test_tts_is_off_by_default(api):
+    c, _ = api([])
+    assert c.get("/api/capabilities").json() == {"tts": False}
+    r = c.post("/api/tts", json={"text": "hello"})
+    assert r.status_code == 404 and "not enabled" in r.json()["detail"]
+
+
+class FakeTTS:
+    def __init__(self, fail=False):
+        self.fail, self.calls = fail, []
+
+    async def synthesize(self, text, lang, speed):
+        self.calls.append((text, lang, speed))
+        if self.fail:
+            raise RuntimeError("secret provider detail")
+        return b"ID3audio", "audio/mpeg"
+
+
+def _tts_client(provider, **overrides):
+    from fastapi.testclient import TestClient
+    import main
+    return TestClient(main.create_app(settings=make_settings(**overrides), tts=provider))
+
+
+def test_tts_hook_when_provider_registered():
+    prov = FakeTTS()
+    with _tts_client(prov) as c:
+        assert c.get("/api/capabilities").json() == {"tts": True}
+        r = c.post("/api/tts", json={"text": "Pronunciation", "lang": "en-IN", "speed": 0.85})
+        assert r.status_code == 200 and r.content == b"ID3audio" and r.headers["content-type"] == "audio/mpeg"
+        assert prov.calls == [("Pronunciation", "en-IN", 0.85)]
+
+
+@pytest.mark.parametrize("body", [{"text": ""}, {"text": "<b>x</b>"}, {"text": "x", "lang": "../etc"},
+                                  {"text": "x", "speed": 9}, {"text": "x" * 500}, {"text": "x", "extra": 1}])
+def test_tts_validates_input(body):
+    with _tts_client(FakeTTS(), tts_max_chars=400) as c:
+        assert c.post("/api/tts", json=body).status_code == 400
+
+
+def test_tts_provider_failure_and_daily_cap_do_not_leak():
+    with _tts_client(FakeTTS(fail=True)) as c:
+        r = c.post("/api/tts", json={"text": "hi"})
+        assert r.status_code == 502 and "secret" not in r.text
+    with _tts_client(FakeTTS(), tts_daily_limit=1) as c:
+        assert c.post("/api/tts", json={"text": "hi"}).status_code == 200
+        assert c.post("/api/tts", json={"text": "hi"}).status_code == 503
+
+
+def test_unknown_tts_provider_name_is_rejected():
+    from services.tts import build_provider
+    assert build_provider("") is None and build_provider("none") is None
+    with pytest.raises(ValueError):
+        build_provider("elevenlabs")
+
+
+def test_bad_api_key_maps_to_a_clear_503_without_leaking_detail(api):
+    from google.genai import errors as genai_errors
+    c, _ = api([genai_errors.ClientError(400, {"error": {"message": "API key not valid. Please pass a valid API key. key=AIzaSECRET"}})])
+    r = c.post("/api/prompt-lab", json={"idea": "check a message"})
+    assert r.status_code == 503 and "not set up correctly" in r.json()["detail"]
+    assert "AIza" not in r.text and "API key" not in r.text
+
+
+def test_microphone_is_allowed_for_the_speech_coach_and_other_features_stay_blocked(api):
+    c, _ = api([])
+    pp = c.get("/").headers["Permissions-Policy"]
+    assert "microphone=(self)" in pp and "camera=()" in pp and "geolocation=()" in pp
+
+
+def test_tts_refuses_non_audio_provider_output():
+    class Bad:
+        async def synthesize(self, text, lang, speed):
+            return b"<html><script>alert(1)</script>", "text/html"
+    with _tts_client(Bad()) as c:
+        r = c.post("/api/tts", json={"text": "hi"})
+        assert r.status_code == 502 and "script" not in r.text

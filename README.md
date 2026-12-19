@@ -157,6 +157,9 @@ Store the key once with `gcloud secrets create gemini-api-key --data-file=-` and
 | `/api/analyze` | POST | Topic (text and/or image) + `minutes` (5/15/30 → 3/4/5 steps) + `depth` → storyboard steps (`tag`, `icon`, `goal`, `hint`, `drill`) and a sanitized technical diagram |
 | `/api/check-step` | POST | Judge a milestone attempt, or with `request_hint: true` return a Socratic hint |
 | `/api/teach-back` | POST | Score the final sentence and return the per-step misconception radar |
+| `/library`, `/about`, `/history`, `/prompt-lab` | GET | Pages of the single-page app (same `index.html`, so refresh and deep links work) |
+| `/api/capabilities` | GET | `{"tts": bool}`: whether server voices are enabled |
+| `/api/tts` | POST | Optional server text-to-speech. 404 unless `TTS_PROVIDER` names a registered provider (see `services/tts.py`) |
 | `/api/resources` | POST | Go Deeper: 4-6 curated links via Gemini + Google Search grounding; only links on hosts Google Search returned are kept |
 | `/api/prompt-lab` | POST | Upgrade a rough idea into a structured "gold" prompt (sections, scores, weaknesses) |
 
@@ -202,3 +205,33 @@ Gemini 4 Sprints — Google DeepMind & Google Cloud (18 Dec 2026)
 - Guards: the result is cached for 6 h per topic/time/depth/format; a separate per-IP limit (`RESOURCES_RATE_MAX` per `RESOURCES_RATE_WINDOW_S`); a per-instance daily cap (`RESOURCES_DAILY_LIMIT`, cache hits are free); at most `RESOURCES_MAX_RETRIES` retries of a billed call. The cap is per instance, so keep `--max-instances` low.
 - Links are never trusted from the model: only https URLs whose host Google Search actually returned are kept; IP literals, credentials, redirects and non-YouTube "videos" are dropped. If nothing is grounded, the API returns an error instead of unverified links.
 - Google's Search Suggestions widget is shown in a script-less sandboxed iframe, as the grounding terms require.
+
+
+## Frontend layout
+
+`static/index.html` is the shell and the original lesson code. Newer features are plain scripts in `static/js/` (no build step, loaded in this order):
+
+| File | Job |
+|---|---|
+| `errors.js` | Global error handlers: one calm banner, details only in the console |
+| `fallbacks.js` | Sample breakdowns for the 4 starter topics (used when the AI fails) |
+| `resilience.js` | Staged progress and the inline error state with Retry / Load Sample Breakdown |
+| `router.js` | History-API routes: `/`, `/prompt-lab`, `/library`, `/about`, `/history` |
+| `library.js` | `/library` page. "Include paid" starts on (owner decision) and only the user's click changes it |
+| `tts.js` | Best available natural browser voice, audio player, optional server voice |
+| `history.js` | Browser-only history, resume, streaks (local days), JSON export/import |
+| `ui.js` | Home preview, resume strip, lesson rail, takeaway, About page, seasonal wordmark |
+
+Progress lives in `localStorage` key `stepcheck_history_v1`. There are no accounts. Imported files are treated as untrusted and re-validated field by field.
+
+## Manual test checklist (local)
+
+Run: `GEMINI_API_KEY=<real key> TRUSTED_PROXY_HOPS=0 python -m uvicorn main:app --port 8000`, then open http://127.0.0.1:8000. Add `?mock=1` for the offline demo.
+
+1. **AI failure**: stop the server or use a bad key, press Start. You see staged progress, then "Retry" and "Load Sample Breakdown". The sample works fully offline.
+2. **Library**: `/library` (reload it too). "Include paid" is on, so external paid links appear after the free lessons. Change search, category and level: it stays on. Turn it off: they disappear.
+3. **Voice**: English & vocab chip, press Listen. Use pause and 0.85x / 1x / 1.2x in the bottom player.
+4. **History**: finish a lesson (sample is fine). The flame count becomes 1. Open `/history`: stats, calendar, the lesson. Leave a lesson half done, then Resume it from `/history` or the home strip. Export, clear, import.
+5. **About**: `/about` and the "What's next" footer link.
+6. **Prompt Lab with the AI down**: shows an inline error with "Try again" and "Use offline version".
+7. **Mobile**: narrow the window to about 360px on every page; nothing should scroll sideways.

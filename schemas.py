@@ -559,3 +559,13 @@ def parse_resources(raw: Any, grounding: Any, *, include_paid: bool, preferred_f
         raise ValueError("no usable grounded resources")
     return ResourcesResponse(resources=kept, search_suggestions_html=grounding.suggestions_html,
                              queries=grounding.queries)
+
+
+# ---------------------------------------------------------------------------
+# Optional server text-to-speech
+# ---------------------------------------------------------------------------
+
+class TTSRequest(_Request):
+    text: SafeText = Field(min_length=1, max_length=2000)   # the tighter TTS_MAX_CHARS limit is applied in the route
+    lang: str = Field(default="en-US", pattern=r"^[a-z]{2,3}(-[A-Za-z]{2,4})?$", max_length=10)
+    speed: float = Field(default=1.0, ge=0.5, le=2.0)

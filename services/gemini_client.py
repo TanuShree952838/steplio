@@ -33,6 +33,14 @@ log = logging.getLogger("stepcheck.gemini")
 
 T = TypeVar("T")
 
+def _is_auth_problem(exc: Exception, code: Any) -> bool:
+    """Missing, invalid or unauthorised credentials. Google reports an invalid key as HTTP 400."""
+    if code in (401, 403):
+        return True
+    text = (str(getattr(exc, "message", "")) + " " + str(getattr(exc, "status", ""))).lower()
+    return code == 400 and ("api key" in text or "api_key_invalid" in text)
+
+
 _RETRYABLE_HTTP = {408, 425, 429, 500, 502, 503, 504}
 
 
@@ -212,6 +220,7 @@ class GeminiClient:
                 return hit.model_copy(deep=True) if hasattr(hit, "model_copy") else hit
 
         last_kind = "unavailable"
+        last_code: Any = None
         retries = self._s.gemini_max_retries if max_retries is None else max_retries
         attempts = retries + 1
         for attempt in range(1, attempts + 1):
@@ -237,16 +246,20 @@ class GeminiClient:
                 last_kind, retryable = "timeout", True
             except genai_errors.APIError as exc:
                 code = getattr(exc, "code", None)
-                last_kind = "rate_limited" if code == 429 else "unavailable"
-                retryable = code in _RETRYABLE_HTTP
+                last_code = code
+                if _is_auth_problem(exc, code):
+                    last_kind, retryable = "misconfigured", False      # a bad or missing key will not fix itself
+                else:
+                    last_kind = "rate_limited" if code == 429 else "unavailable"
+                    retryable = code in _RETRYABLE_HTTP
             except httpx.TransportError:
                 last_kind, retryable = "unavailable", True
             except Exception:  # SDK surprises must not leak
                 log.exception("gemini_unexpected label=%s", label)
                 last_kind, retryable = "unavailable", False
 
-            log.warning("gemini_fail label=%s attempt=%d/%d kind=%s ms=%d", label, attempt,
-                        attempts, last_kind, (time.monotonic() - started) * 1000)
+            log.warning("gemini_fail label=%s attempt=%d/%d kind=%s code=%s ms=%d", label, attempt,
+                        attempts, last_kind, last_code, (time.monotonic() - started) * 1000)
             if not retryable or attempt == attempts:
                 break
             await asyncio.sleep(self._backoff(attempt))

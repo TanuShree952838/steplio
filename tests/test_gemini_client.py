@@ -134,3 +134,11 @@ def test_cache_ttl_override_and_peek():
     c.set("long", 1, ttl=100); c.set("short", 2)
     now[0] = 50
     assert c.get("short") is None and c.get("long") == 1
+
+
+@pytest.mark.parametrize("code,msg", [(403, "forbidden"), (401, "unauthenticated"), (400, "API key not valid. Please pass a valid API key.")])
+def test_bad_credentials_are_reported_as_misconfigured_and_not_retried(code, msg):
+    _, sdk, client = make_client([genai_errors.ClientError(code, {"error": {"message": msg}})], gemini_max_retries=3)
+    with pytest.raises(UpstreamError) as e:
+        gen(client)
+    assert e.value.kind == "misconfigured" and len(sdk.calls) == 1

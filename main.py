@@ -24,11 +24,11 @@ import uuid
 from collections import defaultdict
 from contextlib import asynccontextmanager
 from pathlib import Path
-from typing import Optional
+from typing import Any, Optional
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 
 import schemas
@@ -40,8 +40,10 @@ from schemas import (
     PromptLabRequest,
     ResourcesRequest,
     TeachBackRequest,
+    TTSRequest,
 )
 from services import mermaid_guard, prompts
+from services.tts import build_provider as build_tts_provider
 from services.gemini_client import GeminiClient, UpstreamError
 
 log = logging.getLogger("stepcheck")
@@ -168,7 +170,7 @@ def assemble_analysis(raw, *, clarified: bool, max_steps: int) -> AnalyzeRespons
 # App factory
 # ---------------------------------------------------------------------------
 
-def create_app(settings: Optional[Settings] = None, gemini: Optional[GeminiClient] = None) -> FastAPI:
+def create_app(settings: Optional[Settings] = None, gemini: Optional[GeminiClient] = None, tts: Any = None) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         s = settings or get_settings()          # raises if GEMINI_API_KEY is missing
@@ -178,6 +180,8 @@ def create_app(settings: Optional[Settings] = None, gemini: Optional[GeminiClien
         app.state.limiter = RateLimiter(s.rate_limit_max, s.rate_limit_window_s)
         app.state.resources_limiter = RateLimiter(s.resources_rate_max, s.resources_rate_window_s)
         app.state.resources_budget = DailyCounter(s.resources_daily_limit)
+        app.state.tts = tts or build_tts_provider(s.tts_provider)     # None unless explicitly enabled
+        app.state.tts_budget = DailyCounter(s.tts_daily_limit)
         log.info("startup model=%s port=%s", s.gemini_model, s.port)
         yield
 
@@ -202,7 +206,7 @@ def create_app(settings: Optional[Settings] = None, gemini: Optional[GeminiClien
         h["X-Content-Type-Options"] = "nosniff"
         h["X-Frame-Options"] = "DENY"
         h["Referrer-Policy"] = "strict-origin-when-cross-origin"
-        h["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
+        h["Permissions-Policy"] = "camera=(), microphone=(self), geolocation=()"
         h["Content-Security-Policy"] = (
             "default-src 'self'; "
             "script-src 'self' 'unsafe-inline' https://cdn.tailwindcss.com https://cdn.jsdelivr.net; "
@@ -235,6 +239,7 @@ def create_app(settings: Optional[Settings] = None, gemini: Optional[GeminiClien
             "rate_limited": (503, "The AI service is busy. Please try again shortly."),
             "blocked": (422, "That content could not be processed. Try rephrasing."),
             "bad_output": (502, "The AI returned an unusable answer. Please try again."),
+            "misconfigured": (503, "The AI service is not set up correctly on this server."),
         }
         status, detail = table.get(exc.kind, (502, "The AI service is unavailable. Please try again."))
         headers = {"Retry-After": "5"} if status == 503 else None
@@ -254,9 +259,36 @@ def create_app(settings: Optional[Settings] = None, gemini: Optional[GeminiClien
         return s, request.app.state.gemini
 
     # ---- routes -----------------------------------------------------------
-    @app.get("/", include_in_schema=False)
+    # The single-page app owns these paths; serving index.html makes refresh and deep links work.
     async def index():
         return FileResponse(STATIC_DIR / "index.html", media_type="text/html")
+
+    for _path in ("/", "/library", "/about", "/history", "/prompt-lab"):
+        app.add_api_route(_path, index, methods=["GET"], include_in_schema=False)
+
+    @app.get("/api/capabilities")
+    async def capabilities(request: Request):
+        return {"tts": request.app.state.tts is not None}
+
+    @app.post("/api/tts")
+    async def tts_route(req: TTSRequest, request: Request):
+        provider = request.app.state.tts
+        if provider is None:
+            raise HTTPException(status_code=404, detail="Server text-to-speech is not enabled")
+        s, _ = guard(request)
+        if len(req.text) > s.tts_max_chars:
+            raise HTTPException(status_code=400, detail="Text is too long to read aloud")
+        if not request.app.state.tts_budget.take():
+            raise HTTPException(status_code=503, detail="Voice is at capacity for today", headers={"Retry-After": "3600"})
+        try:
+            audio, content_type = await provider.synthesize(req.text, req.lang, req.speed)
+        except Exception:
+            log.exception("tts_failed")
+            raise HTTPException(status_code=502, detail="Voice is unavailable right now")
+        if not isinstance(audio, (bytes, bytearray)) or not str(content_type).startswith("audio/"):
+            log.error("tts_bad_provider_output")      # never serve provider text/html from our origin
+            raise HTTPException(status_code=502, detail="Voice is unavailable right now")
+        return Response(content=bytes(audio), media_type=content_type)
 
     @app.get("/health")
     async def health():

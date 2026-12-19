@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link
-    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500;600&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap"
+    href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
     rel="stylesheet"
   />
   <!-- Material Symbols Outlined -->
@@ -47,7 +47,7 @@
           },
           fontFamily: {
             display: ['"Plus Jakarta Sans"', '"Google Sans"', 'Inter', 'sans-serif'],
-            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+            sans: ['"Plus Jakarta Sans"', 'Inter', 'system-ui', '-apple-system', 'sans-serif'],
             mono: ['"JetBrains Mono"', 'ui-monospace', 'SFMono-Regular', 'monospace'],
           },
           boxShadow: {
@@ -64,7 +64,7 @@
     body {
       background-color: #F8F9FA;
       color: #202124;
-      font-family: Inter, system-ui, -apple-system, sans-serif;
+      font-family: 'Plus Jakarta Sans', Inter, system-ui, -apple-system, sans-serif;
       -webkit-font-smoothing: antialiased;
     }
 
@@ -133,54 +133,38 @@
   <!-- ===================================================================== -->
   <header class="sticky top-0 z-30 h-14 bg-m3-surface/95 backdrop-blur border-b border-m3-border">
     <div class="max-w-[1360px] mx-auto px-4 lg:px-6 h-full flex items-center justify-between gap-3">
-      <!-- Brand Wordmark -->
-      <button
-        type="button"
-        onclick="goHome()"
-        class="flex items-center gap-2 shrink-0 group focus:outline-none"
-        title="Home — Learn &amp; Check"
-      >
-        <span class="w-2.5 h-2.5 rounded-full bg-m3-blue inline-block group-hover:scale-125 transition-transform"></span>
-        <span class="font-mono font-semibold text-[15px] tracking-tight text-m3-text">stepcheck.dev</span>
-      </button>
+      <!-- Brand wordmark with a slot for a small seasonal accent (see static/js/brand.js) -->
+      <div class="flex items-center gap-1.5 shrink-0">
+        <a href="/" data-nav="/" class="flex items-center gap-2 group focus:outline-none focus-visible:ring-2 focus-visible:ring-m3-blue rounded-full" title="stepcheck.dev: Learn &amp; Check" aria-label="stepcheck.dev home">
+          <span class="w-6 h-6 rounded-lg bg-m3-blue text-white inline-flex items-center justify-center group-hover:rotate-6 transition-transform" aria-hidden="true">
+            <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 4.5 4.5L19 7"/></svg>
+          </span>
+          <span class="font-display font-extrabold text-[15px] tracking-tight text-m3-text hidden sm:inline">stepcheck<span class="text-m3-blue">.dev</span></span>
+        </a>
+        <button type="button" id="season-slot" class="hidden w-6 h-6 rounded-full items-center justify-center" aria-label="Seasonal decoration"></button>
+      </div>
 
-      <!-- 3 Clean Mode Switches -->
-      <nav aria-label="Primary modes" class="flex items-center gap-1 sm:gap-2">
-        <button
-          type="button"
-          id="nav-learn-btn"
-          onclick="goHome(false)"
-          class="px-3 py-1.5 rounded-full text-xs sm:text-[13px] font-semibold transition-all"
-        >
-          Learn &amp; Check
-        </button>
-        <button
-          type="button"
-          id="nav-prompt-btn"
-          onclick="openPromptLab()"
-          class="px-3 py-1.5 rounded-full text-xs sm:text-[13px] font-medium transition-all"
-        >
-          Prompt Lab
-        </button>
-        <button
-          type="button"
-          id="nav-library-btn"
-          onclick="openLibraryOverlay()"
-          class="px-3 py-1.5 rounded-full text-xs sm:text-[13px] font-medium text-m3-muted hover:text-m3-text hover:bg-m3-bg transition-all inline-flex items-center gap-1"
-        >
-          <span>Explore Library</span>
-        </button>
+      <!-- Primary navigation (real links; the router handles the click) -->
+      <nav aria-label="Primary" class="flex items-center gap-0.5 sm:gap-1 min-w-0 overflow-x-auto no-scrollbar">
+        <a href="/" data-nav="/" id="nav-learn-btn" class="nav-link shrink-0 px-2.5 sm:px-3 py-1.5 rounded-full text-xs sm:text-[13px] font-medium transition-all">Learn &amp; Check</a>
+        <a href="/prompt-lab" data-nav="/prompt-lab" id="nav-prompt-btn" class="nav-link shrink-0 px-2.5 sm:px-3 py-1.5 rounded-full text-xs sm:text-[13px] font-medium transition-all">Prompt Lab</a>
+        <a href="/library" data-nav="/library" id="nav-library-btn" class="nav-link shrink-0 px-2.5 sm:px-3 py-1.5 rounded-full text-xs sm:text-[13px] font-medium transition-all">Explore Library</a>
+        <a href="/about" data-nav="/about" id="nav-about-btn" class="nav-link shrink-0 px-2.5 sm:px-3 py-1.5 rounded-full text-xs sm:text-[13px] font-medium transition-all">About</a>
       </nav>
 
       <!-- Right: Minimal Streak Pill -->
       <div class="flex items-center gap-2 shrink-0">
-        <div
+        <a
+          href="/history"
+          data-nav="/history"
           id="streak-pill"
-          class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-m3-amberSoft text-m3-amberText border border-m3-amber/30"
-          title="Daily streak stored locally in your browser"
+          class="nav-link inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-m3-amberSoft text-m3-amberText border border-m3-amber/30"
+          title="Your history and streak (saved on this device only)"
+          aria-label="History and daily streak"
         >
-          <span>🔥</span>
+          <span aria-hidden="true">🔥</span>
           <span id="streak-count" class="font-mono">0</span>
+        </a>
         </div>
       </div>
     </div>
@@ -190,7 +174,7 @@
   <!-- INLINE ERROR BANNER (Never uses browser alert())                      -->
   <!-- ===================================================================== -->
   <div id="global-error" class="hidden max-w-4xl w-full mx-auto px-4 pt-4">
-    <div class="flex items-start justify-between gap-3 px-4 py-3 rounded-2xl bg-m3-redSoft border border-m3-red/20 text-m3-red text-sm fade-slide-in">
+    <div role="alert" class="flex items-start justify-between gap-3 px-4 py-3 rounded-2xl bg-m3-redSoft border border-m3-red/20 text-m3-red text-sm fade-slide-in">
       <div class="flex items-start gap-2.5">
         <span class="material-symbols-outlined text-[20px] mt-0.5 shrink-0">error</span>
         <div>
@@ -213,12 +197,16 @@
     <!-- A. HOME SCREEN (One screen, calm, zero scroll clutter)              -->
     <!-- =================================================================== -->
     <section id="home-view" class="flex-1 flex flex-col items-center justify-center py-8 sm:py-12 fade-slide-in">
-      <div class="w-full max-w-[680px] space-y-6">
+      <div class="w-full max-w-[1120px] grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-12 items-center">
+      <div class="space-y-6 min-w-0 w-full max-w-[640px] mx-auto lg:mx-0">
 
         <!-- 1-Line Crisp Headline -->
-        <h1 class="font-display text-2xl sm:text-4xl font-bold tracking-tight text-center text-m3-text">
-          What do you want to master today?
-        </h1>
+        <div class="space-y-2 text-center lg:text-left">
+          <h1 class="font-display text-3xl sm:text-4xl lg:text-[42px] leading-tight font-extrabold tracking-tight text-m3-text">
+            What do you want to <span class="text-m3-blue">master</span> today?
+          </h1>
+          <p class="text-sm sm:text-base text-m3-muted max-w-xl mx-auto lg:mx-0">Learn it in four visual steps, then prove you got it. Answers stay hidden until you try.</p>
+        </div>
 
         <!-- Focused Omnibox Card -->
         <div
@@ -330,12 +318,57 @@
         </div>
 
       </div>
+
+      <!-- Right column: what a lesson looks like + resume strip -->
+      <aside class="space-y-4 min-w-0 w-full max-w-[520px] mx-auto lg:mx-0" aria-label="Preview of a lesson">
+        <div class="bg-m3-surface border border-m3-border rounded-3xl shadow-m3-md p-5 space-y-3" id="preview-card">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <span class="w-8 h-8 rounded-xl bg-m3-redSoft text-m3-red inline-flex items-center justify-center"><span class="material-symbols-outlined text-[18px]" aria-hidden="true">gpp_maybe</span></span>
+              <div>
+                <p class="text-[10px] font-bold uppercase tracking-wide text-m3-muted">Sample lesson</p>
+                <p class="font-display text-sm font-bold text-m3-text">Spot an AI voice-clone scam</p>
+              </div>
+            </div>
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-m3-greenSoft text-m3-green">Free</span>
+          </div>
+          <ol id="preview-steps" class="space-y-2"></ol>
+          <div class="flex items-center justify-between gap-2 pt-1">
+            <span class="text-[11px] text-m3-muted">4 steps · about 15 min</span>
+            <button type="button" id="preview-try" class="px-4 py-2 rounded-full text-xs font-semibold text-white bg-m3-blue hover:bg-m3-blueHover shadow-m3-sm">Try this lesson</button>
+          </div>
+        </div>
+        <div id="continue-strip" class="hidden bg-m3-surface border border-m3-border rounded-2xl shadow-m3-sm px-4 py-3 flex items-center gap-3">
+          <span class="w-9 h-9 rounded-full bg-m3-blueSoft text-m3-blue inline-flex items-center justify-center shrink-0"><span class="material-symbols-outlined text-[18px]" aria-hidden="true">play_arrow</span></span>
+          <div class="min-w-0 flex-1">
+            <p class="text-[10px] font-bold uppercase tracking-wide text-m3-muted">Continue where you left off</p>
+            <p id="continue-title" class="text-sm font-semibold text-m3-text truncate"></p>
+            <p id="continue-meta" class="text-[11px] text-m3-muted"></p>
+          </div>
+          <button type="button" id="continue-btn" class="px-4 py-2 rounded-full text-xs font-semibold text-white bg-m3-blue hover:bg-m3-blueHover shrink-0">Resume</button>
+        </div>
+      </aside>
+      </div>
     </section>
 
     <!-- =================================================================== -->
     <!-- INLINE SKELETON LOADER                                              -->
     <!-- =================================================================== -->
-    <section id="loading-skeleton" class="hidden py-6 grid grid-cols-1 lg:grid-cols-12 gap-5 fade-slide-in">
+    <section id="loading-skeleton" class="hidden py-6 space-y-5 fade-slide-in" aria-live="polite">
+      <div class="max-w-xl mx-auto bg-m3-surface border border-m3-border rounded-3xl shadow-m3-md p-5 sm:p-6">
+        <div class="flex items-center gap-3 mb-4">
+          <span class="w-9 h-9 rounded-full bg-m3-blueSoft text-m3-blue inline-flex items-center justify-center">
+            <svg class="w-5 h-5 animate-spin" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-opacity=".25" stroke-width="3"/><path d="M21 12a9 9 0 0 0-9-9" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>
+          </span>
+          <div>
+            <p class="font-display font-bold text-m3-text text-sm sm:text-base">Building your lesson</p>
+            <p class="text-xs text-m3-muted">Usually under 15 seconds</p>
+          </div>
+        </div>
+        <ol id="analyze-stages" class="space-y-2.5"></ol>
+        <p id="analyze-note" class="mt-3 text-xs text-m3-amberText min-h-[1rem]"></p>
+      </div>
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 opacity-60">
       <div class="lg:col-span-7 bg-m3-surface border border-m3-border rounded-2xl p-5 space-y-4">
         <div class="h-5 w-56 rounded-full shimmer"></div>
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -349,6 +382,26 @@
         <div class="h-4 w-36 rounded-full shimmer"></div>
         <div class="h-24 w-full rounded-xl shimmer"></div>
         <div class="h-9 w-28 rounded-full shimmer ml-auto"></div>
+      </div>
+      </div>
+    </section>
+
+    <!-- AI failure: explicit, recoverable, never a blank screen -->
+    <section id="analyze-error-view" class="hidden py-10 fade-slide-in" role="alert">
+      <div class="max-w-xl mx-auto bg-m3-surface border border-m3-border rounded-3xl shadow-m3-md p-6 text-center space-y-4">
+        <span class="w-12 h-12 rounded-full bg-m3-amberSoft text-m3-amberText inline-flex items-center justify-center mx-auto">
+          <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/></svg>
+        </span>
+        <div>
+          <h2 id="analyze-error-title" class="font-display text-lg font-bold text-m3-text">We could not build your breakdown</h2>
+          <p id="analyze-error-msg" class="text-sm text-m3-muted mt-1"></p>
+        </div>
+        <div class="flex flex-wrap items-center justify-center gap-2.5">
+          <button type="button" id="analyze-retry-btn" onclick="retryAnalyze()" class="px-5 py-2.5 rounded-full text-sm font-semibold text-white bg-m3-blue hover:bg-m3-blueHover shadow-m3-sm">Retry</button>
+          <button type="button" onclick="loadSampleBreakdown()" class="px-5 py-2.5 rounded-full text-sm font-semibold bg-m3-surface border border-m3-border text-m3-text hover:border-m3-blue">Load Sample Breakdown</button>
+          <button type="button" onclick="goHome(false)" class="px-4 py-2.5 rounded-full text-sm font-medium text-m3-muted hover:text-m3-text">Edit topic</button>
+        </div>
+        <p class="text-xs text-m3-muted">The sample is a ready-made lesson on <span id="analyze-error-sample-label" class="font-semibold text-m3-text"></span>. It is not generated from your topic and works without the AI.</p>
       </div>
     </section>
 
@@ -371,9 +424,9 @@
           <h2 id="ws-topic-title" class="font-display text-sm sm:text-base font-bold text-m3-text truncate">Topic</h2>
         </div>
 
-        <div class="flex flex-wrap items-center gap-3 shrink-0">
-          <!-- Storyboard | Flowchart Switch -->
-          <div class="inline-flex items-center bg-m3-bg p-0.5 rounded-full border border-m3-border">
+        <div class="flex flex-wrap items-center gap-3 min-w-0 max-w-full">
+          <!-- Storyboard | Flowchart | Go Deeper switch -->
+          <div class="inline-flex items-center bg-m3-bg p-0.5 rounded-full border border-m3-border max-w-full overflow-x-auto no-scrollbar">
             <button type="button" id="view-storyboard-btn" onclick="setCanvasView('storyboard')" class="px-3 py-1 rounded-full text-xs font-semibold transition-all">Storyboard</button>
             <button type="button" id="view-mermaid-btn" onclick="setCanvasView('mermaid')" class="px-3 py-1 rounded-full text-xs font-medium transition-all">Flowchart</button>
             <button type="button" id="view-deeper-btn" onclick="setCanvasView('deeper')" class="px-3 py-1 rounded-full text-xs font-medium transition-all">Go Deeper ↗</button>
@@ -387,6 +440,10 @@
             <span id="progress-label" class="font-mono text-xs text-m3-muted">1 of 4</span>
           </div>
         </div>
+      </div>
+
+      <div id="sample-banner" class="hidden px-4 py-2.5 rounded-2xl bg-m3-blueSoft border border-m3-blue/25 text-xs text-m3-text">
+        <strong class="text-m3-blue">Sample breakdown.</strong> This ready-made lesson works offline and was not generated from your topic.
       </div>
 
       <!-- Clarity Check Banner (Amber M3 Callout) -->
@@ -618,6 +675,7 @@
             <div class="flex flex-wrap gap-1.5" id="pl-guardrail-pills"></div>
           </div>
 
+          <div id="pl-error" class="hidden p-3.5 rounded-xl text-xs space-y-2" role="alert"></div>
           <div class="pt-2 border-t border-m3-border flex justify-end">
             <button
               type="button"
@@ -817,95 +875,160 @@
       </div>
     </section>
 
+    <!-- =================================================================== -->
+    <!-- F. EXPLORE LIBRARY (own page at /library)                           -->
+    <!-- =================================================================== -->
+    <section id="library-view" class="hidden pb-10 fade-slide-in">
+      <div class="py-6">
+        <h1 class="font-display text-2xl sm:text-3xl font-bold text-m3-text tracking-tight">Explore Library</h1>
+        <p class="text-sm text-m3-muted mt-1 max-w-2xl">Free lessons come first. Pick one and it opens in Learn &amp; Check, ready to start. Paid courses on other sites are listed after them; switch "Include paid" off to hide them.</p>
+      </div>
+
+      <div id="lib-filterbar" class="sticky top-14 z-20 -mx-4 lg:-mx-6 px-4 lg:px-6 py-3 bg-m3-bg/95 backdrop-blur border-b border-m3-border space-y-2.5">
+        <div class="flex flex-wrap items-center gap-2.5">
+          <div class="relative flex-1 min-w-[180px] max-w-md">
+            <svg class="w-4 h-4 text-m3-muted absolute left-3 top-1/2 -translate-y-1/2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+            <label for="lib-search" class="sr-only">Search lessons</label>
+            <input type="search" id="lib-search" maxlength="80" placeholder="Search lessons..." class="w-full pl-9 pr-3 py-2 rounded-full text-sm bg-m3-surface border border-m3-border focus:outline-none focus:border-m3-blue" />
+          </div>
+          <div id="lib-levels" class="inline-flex items-center gap-1 bg-m3-surface p-0.5 rounded-full border border-m3-border" role="group" aria-label="Level"></div>
+          <label class="inline-flex items-center gap-2 text-xs font-medium text-m3-text cursor-pointer select-none ml-auto">
+            <span>Include paid</span>
+            <button type="button" id="lib-paid-toggle" role="switch" aria-checked="true" aria-label="Include paid courses" class="relative w-10 h-6 rounded-full bg-m3-border transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-m3-blue">
+              <span class="absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-white shadow transition-transform" id="lib-paid-knob"></span>
+            </button>
+          </label>
+        </div>
+        <div id="lib-cats" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar" role="group" aria-label="Category"></div>
+      </div>
+
+      <p id="lib-count" class="text-xs text-m3-muted mt-4" aria-live="polite"></p>
+      <div id="lib-grid" class="mt-3 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+      <div id="lib-empty" class="hidden mt-10 text-center space-y-3">
+        <p class="text-sm text-m3-muted">No lessons match these filters.</p>
+        <button type="button" id="lib-clear" class="px-4 py-2 rounded-full text-xs font-semibold bg-m3-surface border border-m3-border hover:border-m3-blue">Clear filters</button>
+      </div>
+      <div id="lib-paid-section" class="hidden mt-8 space-y-3">
+        <div class="flex items-center gap-2">
+          <h2 class="font-display text-base font-bold text-m3-text">Paid courses on other sites</h2>
+          <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-m3-amberSoft text-m3-amberText">External</span>
+        </div>
+        <p class="text-xs text-m3-muted">These open a search on the provider's site. stepcheck does not sell or endorse them, so check reviews and the price before you pay.</p>
+        <div id="lib-paid-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+      </div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- H. HISTORY & STREAK (own page at /history, saved on this device)    -->
+    <!-- =================================================================== -->
+    <section id="history-view" class="hidden pb-12 fade-slide-in">
+      <div class="py-6">
+        <h1 class="font-display text-2xl sm:text-3xl font-bold text-m3-text tracking-tight">Your history</h1>
+        <p class="text-sm text-m3-muted mt-1">Lessons, streak and progress are saved in this browser only.</p>
+      </div>
+      <p id="hist-storage-warning" class="hidden mb-4 px-4 py-3 rounded-2xl bg-m3-amberSoft border border-m3-amber/40 text-xs text-m3-amberText"></p>
+
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3" id="hist-stats"></div>
+
+      <div class="mt-5 grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+        <div class="lg:col-span-5 bg-m3-surface border border-m3-border rounded-3xl p-5 shadow-m3-sm">
+          <div class="flex items-center justify-between mb-3">
+            <button type="button" id="cal-prev" aria-label="Previous month" class="w-8 h-8 rounded-full hover:bg-m3-bg text-m3-muted">&lsaquo;</button>
+            <h2 id="cal-title" class="font-display text-sm font-bold text-m3-text"></h2>
+            <button type="button" id="cal-next" aria-label="Next month" class="w-8 h-8 rounded-full hover:bg-m3-bg text-m3-muted">&rsaquo;</button>
+          </div>
+          <div id="cal-grid" class="grid grid-cols-7 gap-1 text-center text-[11px]"></div>
+          <p class="text-[11px] text-m3-muted mt-3">Green days have at least one completed lesson. Days follow your local time zone.</p>
+        </div>
+
+        <div class="lg:col-span-7 space-y-5">
+          <div class="bg-m3-surface border border-m3-border rounded-3xl p-5 shadow-m3-sm">
+            <h2 class="font-display text-sm font-bold text-m3-text mb-3">Continue where you left off</h2>
+            <div id="hist-inprogress" class="space-y-2"></div>
+          </div>
+          <div class="bg-m3-surface border border-m3-border rounded-3xl p-5 shadow-m3-sm">
+            <h2 class="font-display text-sm font-bold text-m3-text mb-3">Past lessons</h2>
+            <div id="hist-done" class="space-y-2"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="mt-5 bg-m3-surface border border-m3-border rounded-3xl p-5 shadow-m3-sm space-y-4">
+        <div>
+          <h2 class="font-display text-sm font-bold text-m3-text">Your data</h2>
+          <p class="text-xs text-m3-muted mt-1 max-w-2xl">Everything here lives on this device. Export it to back it up or move it to another browser, then import it there. stepcheck keeps no copy.</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2.5">
+          <button type="button" id="hist-export" class="px-4 py-2 rounded-full text-xs font-semibold text-white bg-m3-blue hover:bg-m3-blueHover">Export JSON</button>
+          <button type="button" id="hist-import-btn" class="px-4 py-2 rounded-full text-xs font-semibold bg-m3-surface border border-m3-border hover:border-m3-blue">Import JSON</button>
+          <input type="file" id="hist-import-file" accept="application/json,.json" class="hidden" />
+          <button type="button" id="hist-clear" class="px-4 py-2 rounded-full text-xs font-medium text-m3-red hover:bg-m3-redSoft">Clear all history</button>
+          <span id="hist-msg" class="text-xs text-m3-muted" role="status" aria-live="polite"></span>
+        </div>
+        <div class="flex flex-wrap items-center gap-3 pt-3 border-t border-m3-border">
+          <button type="button" disabled aria-disabled="true" class="px-4 py-2 rounded-full text-xs font-semibold bg-m3-bg border border-m3-border text-m3-muted cursor-not-allowed">Cloud Sync (Coming Soon)</button>
+          <p class="text-xs text-m3-muted flex-1 min-w-[220px]">There are no accounts yet, so nothing is uploaded. Your progress stays on this device. If sync arrives later it will be optional and opt-in.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- G. ABOUT / HOW IT WORKS (own page at /about)                        -->
+    <!-- =================================================================== -->
+    <section id="about-view" class="hidden pb-14 fade-slide-in">
+      <div class="py-8 max-w-3xl">
+        <p class="text-xs font-bold uppercase tracking-wide text-m3-blue">About</p>
+        <h1 class="font-display text-3xl sm:text-4xl font-extrabold text-m3-text tracking-tight mt-1">Learn it. Then prove you got it.</h1>
+        <p class="text-base text-m3-muted mt-3 leading-relaxed">stepcheck is a calm visual sandbox, not a course hub. Give it a topic and it breaks it into a few visual steps, checks your understanding without handing you the answer, and points you to the best free material on the web when you want more.</p>
+      </div>
+
+      <h2 class="font-display text-lg font-bold text-m3-text mb-3">How a lesson works</h2>
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4" id="about-steps"></div>
+
+      <div class="mt-10 grid grid-cols-1 lg:grid-cols-2 gap-5">
+        <div class="bg-m3-surface border border-m3-border rounded-3xl p-6 shadow-m3-sm space-y-2">
+          <div class="flex items-center gap-2"><span class="w-9 h-9 rounded-xl bg-m3-blueSoft text-m3-blue inline-flex items-center justify-center"><span class="material-symbols-outlined text-[20px]" aria-hidden="true">groups</span></span><h2 class="font-display text-base font-bold text-m3-text">Who it is for</h2></div>
+          <p class="text-sm text-m3-muted leading-relaxed">Working tech professionals who want to get a task done or debug something properly, and curious learners who want to understand something well enough to explain it. Pick 5, 15 or 30 minutes and Beginner, Task-Ready or Pro, and the lesson is shaped to match.</p>
+        </div>
+        <div class="bg-m3-surface border border-m3-border rounded-3xl p-6 shadow-m3-sm space-y-2">
+          <div class="flex items-center gap-2"><span class="w-9 h-9 rounded-xl bg-m3-greenSoft text-m3-green inline-flex items-center justify-center"><span class="material-symbols-outlined text-[20px]" aria-hidden="true">savings</span></span><h2 class="font-display text-base font-bold text-m3-text">Free first</h2></div>
+          <p class="text-sm text-m3-muted leading-relaxed">Lessons here are free. When we point you elsewhere, free resources come first and paid ones appear only if you switch "Include paid" on. We do not sell courses or take a cut.</p>
+        </div>
+      </div>
+
+      <div class="mt-5 bg-m3-surface border border-m3-border rounded-3xl p-6 shadow-m3-sm space-y-4">
+        <div class="flex items-center gap-2"><span class="w-9 h-9 rounded-xl bg-m3-amberSoft text-m3-amberText inline-flex items-center justify-center"><span class="material-symbols-outlined text-[20px]" aria-hidden="true">shield</span></span><h2 class="font-display text-base font-bold text-m3-text">AI transparency and privacy</h2></div>
+        <ul class="text-sm text-m3-muted leading-relaxed space-y-2 list-disc pl-5">
+          <li><strong class="text-m3-text">AI writes the lessons.</strong> Lessons, hints and feedback are generated by Google's Gemini. It can be wrong, especially on money, health and legal topics, so check anything important with an official source.</li>
+          <li><strong class="text-m3-text">What leaves your device.</strong> The topic, your answers and any photo you add are sent through our server to Gemini to produce a response. Google's terms apply to that processing. Our server does not save your lessons or photos, and its logs do not contain what you wrote.</li>
+          <li><strong class="text-m3-text">Your progress stays with you.</strong> History, streaks and resumable lessons are saved in this browser only. There are no accounts. You can export, import or delete it any time from the History page.</li>
+          <li><strong class="text-m3-text">Links come from Google Search.</strong> "Go Deeper" shows real links found by Google Search. We do not host or endorse them.</li>
+          <li><strong class="text-m3-text">A teaching aid, not a judge.</strong> The check looks at how you reason. It cannot tell whether text was written by you, so do not treat it as proof of authorship.</li>
+        </ul>
+      </div>
+
+      <div id="whats-next" class="mt-10 scroll-mt-20">
+        <h2 class="font-display text-lg font-bold text-m3-text mb-1">What's next</h2>
+        <p class="text-xs text-m3-muted mb-3">These are plans, not promises, and the order can change.</p>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4" id="about-roadmap"></div>
+      </div>
+    </section>
+
   </main>
 
   <!-- Quiet Minimal Footer -->
   <footer class="py-3 px-4 text-center text-[11px] text-m3-muted flex flex-wrap items-center justify-center gap-3">
-    <button type="button" onclick="openLibraryOverlay(true)" class="hover:text-m3-blue underline underline-offset-2">
+    <a href="/about#whats-next" data-nav="/about#whats-next" class="hover:text-m3-blue underline underline-offset-2">
       What's next
-    </button>
+    </a>
   </footer>
-
-  <!-- ===================================================================== -->
-  <!-- EXPLORE LIBRARY OVERLAY (Esc closes without losing session state)     -->
-  <!-- ===================================================================== -->
-  <div
-    id="library-overlay"
-    class="hidden fixed inset-0 z-50 bg-black/35 backdrop-blur-xs flex items-start justify-center p-4 sm:p-6 overflow-y-auto"
-    onclick="if (event.target === this) closeLibraryOverlay()"
-  >
-    <div class="w-full max-w-5xl bg-m3-surface border border-m3-border rounded-3xl shadow-m3-lg overflow-hidden my-4 fade-slide-in">
-      <!-- Overlay Header -->
-      <div class="px-5 py-4 border-b border-m3-border flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 class="font-display text-lg font-bold text-m3-text">Explore Library</h2>
-          <p class="text-xs text-m3-muted">Tap any scenario to prefill Learn &amp; Check—press <kbd class="px-1.5 py-0.5 rounded bg-m3-bg border border-m3-border font-mono text-[10px]">Esc</kbd> to return to your session.</p>
-        </div>
-        <div class="flex items-center gap-2">
-          <div class="relative">
-            <span class="material-symbols-outlined text-[17px] text-m3-muted absolute left-3 top-1/2 -translate-y-1/2">search</span>
-            <input
-              type="search"
-              id="library-search-input"
-              oninput="handleLibrarySearch(this.value)"
-              placeholder="Search tracks..."
-              class="pl-8 pr-3 py-1.5 rounded-full text-xs bg-m3-bg border border-m3-border focus:outline-none focus:border-m3-blue w-44 sm:w-56"
-            />
-          </div>
-          <button type="button" onclick="closeLibraryOverlay()" aria-label="Close library" class="w-8 h-8 rounded-full inline-flex items-center justify-center text-m3-muted hover:bg-m3-bg hover:text-m3-text">
-            <span class="material-symbols-outlined text-[20px]">close</span>
-          </button>
-        </div>
-      </div>
-
-      <!-- 6 Filter Pills + What's Next Toggle -->
-      <div class="px-5 py-3 bg-m3-bg/70 border-b border-m3-border flex items-center justify-between gap-2 overflow-x-auto no-scrollbar">
-        <div class="flex items-center gap-1.5 min-w-max">
-          <button type="button" data-libcat="all" onclick="setLibraryCategory('all')" class="lib-cat-pill px-3 py-1 rounded-full text-xs font-medium transition-all">All</button>
-          <button type="button" data-libcat="scam" onclick="setLibraryCategory('scam')" class="lib-cat-pill px-3 py-1 rounded-full text-xs font-medium transition-all">Scam &amp; DPDP</button>
-          <button type="button" data-libcat="citizen" onclick="setLibraryCategory('citizen')" class="lib-cat-pill px-3 py-1 rounded-full text-xs font-medium transition-all">Citizens</button>
-          <button type="button" data-libcat="student" onclick="setLibraryCategory('student')" class="lib-cat-pill px-3 py-1 rounded-full text-xs font-medium transition-all">Students</button>
-          <button type="button" data-libcat="pro" onclick="setLibraryCategory('pro')" class="lib-cat-pill px-3 py-1 rounded-full text-xs font-medium transition-all">Tech &amp; AI</button>
-          <button type="button" data-libcat="speech" onclick="setLibraryCategory('speech')" class="lib-cat-pill px-3 py-1 rounded-full text-xs font-medium transition-all">English &amp; Kids</button>
-        </div>
-        <button type="button" id="lib-roadmap-btn" onclick="toggleLibraryRoadmap()" class="px-3 py-1 rounded-full text-xs font-medium text-m3-muted hover:text-m3-blue shrink-0">
-          What's next →
-        </button>
-      </div>
-
-      <!-- Catalog Grid -->
-      <div id="library-grid" class="p-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 max-h-[68vh] overflow-y-auto"></div>
-
-      <!-- Quiet "What's Next" Roadmap View Inside Library (Out of Home Flow) -->
-      <div id="library-roadmap-pane" class="hidden p-5 space-y-4 max-h-[68vh] overflow-y-auto">
-        <div class="flex items-center justify-between">
-          <h3 class="font-display text-base font-bold text-m3-text">What's Next for stepcheck.dev</h3>
-          <button type="button" onclick="toggleLibraryRoadmap(false)" class="text-xs font-semibold text-m3-blue">← Back to tracks</button>
-        </div>
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
-          <div class="p-3.5 rounded-2xl bg-m3-bg border border-m3-border space-y-1">
-            <span class="font-bold text-m3-blue">Phase 1 · Live</span>
-            <p class="font-semibold text-m3-text">Fog-of-War Storyboard + Radar</p>
-            <p class="text-m3-muted">Zero-popup visual steps, Socratic hints, Web Speech pronunciation, and Prompt Lab.</p>
-          </div>
-          <div class="p-3.5 rounded-2xl bg-m3-bg border border-m3-border space-y-1">
-            <span class="font-bold text-m3-green">Phase 2 · Next</span>
-            <p class="font-semibold text-m3-text">Live Gemini Backend + Cloud Run</p>
-            <p class="text-m3-muted">Multimodal handwriting OCR, live `/api/prompt-lab`, and VAPT-hardened FastAPI.</p>
-          </div>
-          <div class="p-3.5 rounded-2xl bg-m3-bg border border-m3-border space-y-1">
-            <span class="font-bold text-m3-amberText">Phase 3 · Ahead</span>
-            <p class="font-semibold text-m3-text">Multilingual Family Packs</p>
-            <p class="text-m3-muted">Regional scam audio drills and voice-first elder coaching with zero login.</p>
-          </div>
-        </div>
-      </div>
-    </div>
-  </div>
 
   <!-- ===================================================================== -->
   <!-- APPLICATION SCRIPT                                                    -->
   <!-- ===================================================================== -->
+  <script src="/static/js/errors.js"></script>
+  <script src="/static/js/fallbacks.js"></script>
+  <script src="/static/js/resilience.js"></script>
   <script>
     // Live mode calls the FastAPI backend. Add ?mock=1 to the URL for an offline demo with built-in scenarios.
     const USE_MOCK_DATA = new URLSearchParams(location.search).get('mock') === '1';
@@ -956,26 +1079,13 @@
     // -----------------------------------------------------------------------
     // 3. STATE + LOCALSTORAGE STREAK
     // -----------------------------------------------------------------------
+    // Streaks come from real completion timestamps (static/js/history.js).
     function loadStreak() {
-      try {
-        const raw = localStorage.getItem('stepcheck_streak_v1');
-        if (raw) {
-          const parsed = JSON.parse(raw);
-          if (typeof parsed.count === 'number') return parsed;
-        }
-      } catch (_e) {}
-      return { count: 0, lastDate: '' };
+      return { count: window.StepcheckHistory ? window.StepcheckHistory.streaks().current : 0 };
     }
-
+    // The English coach has no lesson to complete; a good say-it check counts as a day of practice.
     function bumpStreak() {
-      const today = new Date().toISOString().slice(0, 10);
-      const data = loadStreak();
-      if (data.lastDate !== today) {
-        data.count += 1;
-        data.lastDate = today;
-        try { localStorage.setItem('stepcheck_streak_v1', JSON.stringify(data)); } catch (_e) {}
-      }
-      document.getElementById('streak-count').textContent = String(data.count);
+      if (window.StepcheckHistory) window.StepcheckHistory.recordPractice('english', 'Spoken English practice');
     }
 
     const state = {
@@ -985,6 +1095,11 @@
       imageB64: null,
       imageName: '',
       analysis: null,
+      isSample: false,
+      lastAnalyze: null,
+      sessionId: null,
+      teachBackMastered: false,
+      teachBackScore: null,
       currentNodeIdx: 0,
       completedNodes: [],
       attempts: [],
@@ -1023,41 +1138,63 @@
       pro: 'engineer',
     };
 
-    async function postJson(url, payload) {
-      let res;
-      try {
-        res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
-      } catch (_net) {
-        const e = new Error('network');
-        e.userMessage = 'Cannot reach the server. Check your connection and try again.';
-        throw e;
+    // timeoutMs: abort a slow call. retries: extra attempts for timeouts, network errors and 502/504 only
+    // (never 400/429/503: those will not get better by asking again). The server caches a finished answer,
+    // so a retry after a slow first call is normally free.
+    async function postJson(url, payload, opts = {}) {
+      const { timeoutMs = 30000, retries = 0, onRetry } = opts;   // nothing waits forever
+      for (let attempt = 0; ; attempt++) {
+        const ctl = timeoutMs ? new AbortController() : null;
+        const timer = ctl ? setTimeout(() => ctl.abort(), timeoutMs) : null;
+        let failure = null;
+        try {
+          let res;
+          try {
+            res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload), signal: ctl ? ctl.signal : undefined });
+          } catch (netErr) {
+            const timedOut = netErr && netErr.name === 'AbortError';
+            failure = new Error(timedOut ? 'timeout' : 'network');
+            failure.kind = timedOut ? 'timeout' : 'network';
+            failure.retryable = true;
+            failure.userMessage = timedOut ? 'The AI did not answer in time.' : 'Cannot reach the server. Check your connection and try again.';
+          }
+          if (!failure) {
+            let body = null;
+            try { body = await res.json(); } catch (_parse) { /* non-JSON error page */ }
+            if (res.ok) return body;
+            failure = new Error(`HTTP ${res.status}`);
+            failure.status = res.status;
+            failure.kind = 'http';
+            failure.retryable = res.status === 502 || res.status === 504;
+            failure.userMessage = typeof body?.detail === 'string' ? body.detail : '';
+          }
+        } finally {
+          if (timer) clearTimeout(timer);
+        }
+        if (!failure.retryable || attempt >= retries) throw failure;
+        if (onRetry) onRetry(failure);
+        await sleep(600);
       }
-      let body = null;
-      try { body = await res.json(); } catch (_parse) { /* non-JSON error page */ }
-      if (!res.ok) {
-        const e = new Error(`HTTP ${res.status}`);
-        e.status = res.status;
-        e.userMessage = typeof body?.detail === 'string' ? body.detail : '';
-        throw e;
-      }
-      return body;
     }
 
     const API = {
       async analyze(payload) {
         if (USE_MOCK_DATA) { await sleep(420); return buildMockAnalysis(payload); }
-        return postJson('/api/analyze', payload);
+        return postJson('/api/analyze', payload, {
+          timeoutMs: 15000, retries: 1,
+          onRetry: () => StepcheckProgress.noteProgress('Taking longer than usual. Trying once more...'),
+        });
       },
       async checkStep(payload) {
-        if (USE_MOCK_DATA) { await sleep(240); return buildMockCheckStep(payload); }
+        if (USE_MOCK_DATA || state.isSample) { await sleep(240); return buildMockCheckStep(payload); }
         return postJson('/api/check-step', payload);
       },
       async teachBack(payload) {
-        if (USE_MOCK_DATA) { await sleep(260); return buildMockTeachBack(payload); }
+        if (USE_MOCK_DATA || state.isSample) { await sleep(260); return buildMockTeachBack(payload); }
         return postJson('/api/teach-back', payload);
       },
       async resources(payload) {
-        if (USE_MOCK_DATA) { await sleep(350); return buildMockResources(payload); }
+        if (USE_MOCK_DATA || state.isSample) { await sleep(350); return buildMockResources(payload); }
         return postJson('/api/resources', payload);
       },
       async promptLab(payload) {
@@ -1306,7 +1443,7 @@
     // -----------------------------------------------------------------------
     // 6. HOME CONTROLS & NAVIGATION
     // -----------------------------------------------------------------------
-    mermaid.initialize({
+    if (window.mermaid) mermaid.initialize({
       startOnLoad: false,
       securityLevel: 'strict',
       theme: 'base',
@@ -1315,24 +1452,25 @@
         primaryTextColor: '#202124',
         primaryBorderColor: '#1A73E8',
         lineColor: '#5F6368',
-        fontFamily: 'Inter, system-ui, sans-serif',
+        fontFamily: 'Plus Jakarta Sans, Inter, system-ui, sans-serif',
       },
     });
 
     function hideAllMainViews() {
-      ['home-view', 'loading-skeleton', 'workspace-section', 'prompt-lab-view', 'english-coach-view', 'baby-speech-view']
-        .forEach((id) => document.getElementById(id).classList.add('hidden'));
-      if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+      ['home-view', 'loading-skeleton', 'analyze-error-view', 'workspace-section', 'prompt-lab-view', 'english-coach-view', 'baby-speech-view', 'library-view', 'about-view', 'history-view']
+        .forEach((id) => document.getElementById(id)?.classList.add('hidden'));
+      if (window.StepcheckTTS) window.StepcheckTTS.stop();
     }
 
+    // Highlights the nav link for the current page ('learn' and 'prompt' are the legacy mode names).
     function updateTopNav(mode) {
-      const learnBtn = document.getElementById('nav-learn-btn');
-      const promptBtn = document.getElementById('nav-prompt-btn');
-      const activeCls = 'px-3 py-1.5 rounded-full text-xs sm:text-[13px] font-semibold bg-m3-blueSoft text-m3-blue transition-all';
-      const idleCls = 'px-3 py-1.5 rounded-full text-xs sm:text-[13px] font-medium text-m3-muted hover:text-m3-text hover:bg-m3-bg transition-all';
-
-      learnBtn.className = mode === 'learn' ? activeCls : idleCls;
-      promptBtn.className = mode === 'prompt' ? activeCls : idleCls;
+      const path = { learn: '/', prompt: '/prompt-lab' }[mode] || mode;
+      document.querySelectorAll('a.nav-link[data-nav]').forEach((a) => {
+        const on = a.dataset.nav.split('#')[0] === path;
+        if (a.id === 'streak-pill') return;
+        a.className = `nav-link shrink-0 px-2.5 sm:px-3 py-1.5 rounded-full text-xs sm:text-[13px] transition-all ${on ? 'font-semibold bg-m3-blueSoft text-m3-blue' : 'font-medium text-m3-muted hover:text-m3-text hover:bg-m3-bg'}`;
+        if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+      });
     }
 
     function goHome(clear = true) {
@@ -1412,6 +1550,7 @@
         document.getElementById('image-preview-size').textContent = `${Math.max(1, Math.round(file.size / 1024))} KB`;
         document.getElementById('image-preview-wrap').classList.remove('hidden');
       };
+      reader.onerror = () => { clearUploadedImage(); showError('Could not read that image', 'Try a different PNG, JPEG or WebP file.'); };
       reader.readAsDataURL(file);
     }
 
@@ -1450,7 +1589,9 @@
       }
 
       state.inputText = text;
+      state.lastAnalyze = { clarificationText };
       hideAllMainViews();
+      StepcheckProgress.startProgress(targetStepCount(state.durationMinutes));
       document.getElementById('loading-skeleton').classList.remove('hidden');
       document.getElementById('start-btn').disabled = true;
 
@@ -1463,31 +1604,52 @@
           minutes: state.durationMinutes,
           clarification: clarificationText || undefined,
         });
-
-        const n = data.steps.length;
-        state.analysis = data;
-        state.currentNodeIdx = 0;
-        state.completedNodes = Array(n).fill(false);
-        state.attempts = Array(n).fill('');
-        state.hintsShown = Array(n).fill('');
-        state.stepFeedback = Array(n).fill(null);
-        state.failCounts = Array(n).fill(0);
-        state.usedHintOrRetry = Array(n).fill(false);
-        state.microDrillVisible = Array(n).fill(false);
-        state.teachBackDone = false;
-        state.clarityDismissed = Boolean(clarificationText);
-        state.canvasView = 'storyboard';
-        state.showMermaidRaw = false;
-        resetResources();
-
-        await renderWorkspace();
+        await StepcheckProgress.finishProgress();
+        await applyAnalysis(data, { clarified: Boolean(clarificationText), sample: false });
       } catch (err) {
-        showError('Could not build breakdown', err.userMessage || 'Please try again.');
-        goHome(false);
+        console.warn('analyze failed:', err && err.message);
+        StepcheckProgress.showAnalyzeError(err, StepcheckFallbacks.guessKey(text));
       } finally {
+        StepcheckProgress.stopProgress();
         document.getElementById('loading-skeleton').classList.add('hidden');
         document.getElementById('start-btn').disabled = false;
       }
+    }
+
+    function retryAnalyze() {
+      StepcheckProgress.hideAnalyzeError();
+      handleAnalyze(state.lastAnalyze?.clarificationText || '');
+    }
+
+    async function loadSampleBreakdown() {
+      StepcheckProgress.hideAnalyzeError();
+      const text = document.getElementById('topic-input').value.trim() || state.inputText;
+      const data = StepcheckFallbacks.getFallbackBreakdown(text, state.durationMinutes);
+      await applyAnalysis(data, { clarified: false, sample: true });
+    }
+
+    async function applyAnalysis(data, { clarified, sample }) {
+      const n = data.steps.length;
+      state.analysis = data;
+      state.isSample = sample;
+      state.currentNodeIdx = 0;
+      state.completedNodes = Array(n).fill(false);
+      state.attempts = Array(n).fill('');
+      state.hintsShown = Array(n).fill('');
+      state.stepFeedback = Array(n).fill(null);
+      state.failCounts = Array(n).fill(0);
+      state.usedHintOrRetry = Array(n).fill(false);
+      state.microDrillVisible = Array(n).fill(false);
+      state.teachBackDone = false;
+      state.teachBackMastered = false;
+      state.teachBackScore = null;
+      state.sessionId = null;
+      state.clarityDismissed = clarified;
+      state.canvasView = 'storyboard';
+      state.showMermaidRaw = false;
+      resetResources();
+      await renderWorkspace();
+      document.getElementById('sample-banner').classList.toggle('hidden', !sample);
     }
 
     async function renderWorkspace() {
@@ -1717,7 +1879,10 @@
         await navigator.clipboard.writeText(code);
         document.getElementById('copy-mermaid-label').textContent = 'Copied';
         setTimeout(() => { document.getElementById('copy-mermaid-label').textContent = 'Copy'; }, 1500);
-      } catch (_e) {}
+      } catch (_e) {
+        document.getElementById('copy-mermaid-label').textContent = 'Copy blocked';
+        setTimeout(() => { document.getElementById('copy-mermaid-label').textContent = 'Copy'; }, 1800);
+      }
     }
 
     function zoomDiagram(delta) {
@@ -1964,7 +2129,8 @@
 
       if (res.mastered) {
         state.teachBackDone = true;
-        bumpStreak();
+        state.teachBackMastered = true;
+        state.teachBackScore = Number(res.score) || null;
         document.getElementById('teachback-form-wrap').classList.add('hidden');
         document.getElementById('teachback-retry-btn').classList.add('hidden');
         box.className = 'p-4 rounded-xl border bg-m3-greenSoft border-m3-green/25 text-m3-green space-y-2.5 fade-slide-in';
@@ -2327,17 +2493,51 @@
       EXAMPLES: 'text-m3-muted bg-m3-bg',
     };
 
+    function showPlMessage(kind, message, payload) {
+      const box = document.getElementById('pl-error');
+      box.className = `p-3.5 rounded-xl text-xs space-y-2 ${kind === 'error' ? 'bg-m3-amberSoft border border-m3-amber/40 text-m3-text' : 'bg-m3-blueSoft border border-m3-blue/25 text-m3-text'}`;
+      box.innerHTML = '';
+      const p = document.createElement('p');
+      p.textContent = message;
+      const row = document.createElement('div');
+      row.className = 'flex flex-wrap gap-2';
+      const mk = (label, primary, fn) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = primary ? 'px-3 py-1 rounded-full bg-m3-blue text-white font-semibold' : 'px-3 py-1 rounded-full bg-m3-surface border border-m3-border font-medium hover:border-m3-blue';
+        b.textContent = label;
+        b.onclick = fn;
+        return b;
+      };
+      row.appendChild(mk('Try again', true, handleUpgradePrompt));
+      if (kind === 'error' && payload) {
+        row.appendChild(mk('Use offline version', false, () => {
+          state.promptLab.result = buildMockPromptUpgrade(payload);
+          renderPromptLabResult();
+          showPlMessage('info', 'This is an offline estimate written by a template, not by the AI. Try again later for the real upgrade.', payload);
+        }));
+      }
+      box.append(p, row);
+    }
+
     async function handleUpgradePrompt() {
       const pl = state.promptLab;
       const idea = (document.getElementById('pl-idea-input').value || pl.idea).trim();
       if (!idea) { showError('Enter a rough idea', 'Type an idea or click a template.'); return; }
       pl.idea = idea;
       const role = pl.role === 'Custom' ? (pl.customRole.trim() || 'Domain Specialist') : pl.role;
+      const payload = { idea, role, depth: pl.depth, format: pl.format, tone: pl.tone, guardrails: pl.guardrails };
+      const btn = document.getElementById('pl-upgrade-btn');
+      document.getElementById('pl-error').classList.add('hidden');
+      btn.disabled = true;
       try {
-        state.promptLab.result = await API.promptLab({ idea, role, depth: pl.depth, format: pl.format, tone: pl.tone, guardrails: pl.guardrails });
+        state.promptLab.result = await API.promptLab(payload);
         renderPromptLabResult();
       } catch (err) {
-        showError('Prompt upgrade failed', err.userMessage || 'Please try again in a moment.');
+        console.warn('prompt lab failed:', err && err.message);
+        showPlMessage('error', err.userMessage || 'The upgrade did not finish. Please try again in a moment.', payload);
+      } finally {
+        btn.disabled = false;
       }
     }
 
@@ -2409,7 +2609,10 @@
         await navigator.clipboard.writeText(txt);
         document.getElementById('pl-copy-label').textContent = 'Copied!';
         setTimeout(() => { document.getElementById('pl-copy-label').textContent = 'Copy Gold Prompt'; }, 1600);
-      } catch (_e) {}
+      } catch (_e) {
+        document.getElementById('pl-copy-label').textContent = 'Copy blocked: select the text instead';
+        setTimeout(() => { document.getElementById('pl-copy-label').textContent = 'Copy Gold Prompt'; }, 2500);
+      }
     }
 
     function learnWhyInHome() {
@@ -2417,99 +2620,6 @@
       goHome(false);
       setDepth(state.promptLab.depth === 'Pro' ? 'pro' : state.promptLab.depth === 'Task-Ready' ? 'task_ready' : 'beginner');
       document.getElementById('topic-input').value = idea;
-      document.getElementById('topic-input').focus();
-    }
-
-    // -----------------------------------------------------------------------
-    // 12. EXPLORE LIBRARY OVERLAY (Esc closes without losing session state)
-    // -----------------------------------------------------------------------
-    function openLibraryOverlay(showRoadmap = false) {
-      document.getElementById('library-overlay').classList.remove('hidden');
-      toggleLibraryRoadmap(showRoadmap);
-      renderLibraryGrid();
-    }
-
-    function closeLibraryOverlay() {
-      document.getElementById('library-overlay').classList.add('hidden');
-    }
-
-    document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape' && !document.getElementById('library-overlay').classList.contains('hidden')) {
-        closeLibraryOverlay();
-      }
-    });
-
-    function setLibraryCategory(cat) {
-      state.libCategory = cat;
-      toggleLibraryRoadmap(false);
-      document.querySelectorAll('.lib-cat-pill').forEach((b) => {
-        const on = b.dataset.libcat === cat;
-        b.className = on
-          ? 'lib-cat-pill px-3 py-1 rounded-full text-xs font-semibold bg-m3-blue text-white'
-          : 'lib-cat-pill px-3 py-1 rounded-full text-xs font-medium bg-m3-surface text-m3-muted border border-m3-border hover:text-m3-text';
-      });
-      renderLibraryGrid();
-    }
-
-    function handleLibrarySearch(q) {
-      state.libQuery = q;
-      toggleLibraryRoadmap(false);
-      renderLibraryGrid();
-    }
-
-    function toggleLibraryRoadmap(show = true) {
-      document.getElementById('library-grid').classList.toggle('hidden', show);
-      document.getElementById('library-roadmap-pane').classList.toggle('hidden', !show);
-    }
-
-    function renderLibraryGrid() {
-      const grid = document.getElementById('library-grid');
-      const q = (state.libQuery || '').trim().toLowerCase();
-      const items = LIBRARY_CATALOG.filter((item) => {
-        const catOk = state.libCategory === 'all' || item.category === state.libCategory;
-        const qOk = !q || item.title.toLowerCase().includes(q) || item.outcome.toLowerCase().includes(q) || item.categoryLabel.toLowerCase().includes(q);
-        return catOk && qOk;
-      });
-
-      grid.innerHTML = '';
-      if (items.length === 0) {
-        grid.innerHTML = '<p class="col-span-full text-center text-xs text-m3-muted py-8">No matching scenarios in library.</p>';
-        return;
-      }
-
-      items.forEach((item) => {
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.onclick = () => selectLibraryItem(item.id);
-        btn.className = 'text-left bg-m3-surface border border-m3-border hover:border-m3-blue rounded-2xl overflow-hidden flex flex-col shadow-m3-sm transition-all';
-        btn.innerHTML = `
-          <div class="h-20 w-full border-b border-m3-border/60">${CARD_BANNERS[item.banner] || CARD_BANNERS.citizen}</div>
-          <div class="p-3.5 space-y-1.5 flex-1">
-            <div class="flex items-center justify-between text-[10px] font-semibold text-m3-muted">
-              <span class="text-m3-blue">${escapeHtml(item.categoryLabel)}</span>
-              <span>${item.minutes}m · ${escapeHtml(item.depth.replace('_', '-'))}</span>
-            </div>
-            <h3 class="font-display text-sm font-bold text-m3-text leading-snug">${escapeHtml(item.title)}</h3>
-            <p class="text-xs text-m3-muted leading-relaxed">${escapeHtml(item.outcome)}</p>
-          </div>
-        `;
-        grid.appendChild(btn);
-      });
-    }
-
-    function selectLibraryItem(id) {
-      const item = LIBRARY_CATALOG.find((x) => x.id === id);
-      closeLibraryOverlay();
-      if (!item) return;
-      if (item.opensPromptLab) {
-        openPromptLab();
-        return;
-      }
-      // Close overlay & prefill Learn & Check one tap from Start
-      goHome(false);
-      setDuration(item.minutes || 15);
-      setDepth(item.depth || 'beginner');
-      document.getElementById('topic-input').value = item.prompt;
       document.getElementById('topic-input').focus();
     }
 
@@ -2760,8 +2870,13 @@
     document.getElementById('streak-count').textContent = String(loadStreak().count);
     setDuration(15);
     setDepth('task_ready');
-    setLibraryCategory('all');
     updateTopNav('learn');
   </script>
+  <script src="/static/js/router.js"></script>
+  <script src="/static/js/library.js"></script>
+  <script src="/static/js/tts.js"></script>
+  <script src="/static/js/history.js"></script>
+  <script src="/static/js/ui.js"></script>
+  <script>StepcheckRouter.start();</script>
 </body>
 </html>

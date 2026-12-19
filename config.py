@@ -60,6 +60,11 @@ class Settings:
     resources_cache_ttl_s: int = 21_600   # 6 h: the same topic costs nothing twice
     resources_max_retries: int = 1        # retries of a billed call are kept low
 
+    # --- optional server TTS (off unless a provider is registered and named) ---
+    tts_provider: str = ""
+    tts_daily_limit: int = 500            # synthesized clips per instance per UTC day
+    tts_max_chars: int = 400
+
     # --- input limits ------------------------------------------------------
     max_text_chars: int = 4_000
     max_attempt_chars: int = 1_000
@@ -103,6 +108,9 @@ class Settings:
             resources_rate_window_s=_int("RESOURCES_RATE_WINDOW_S", d.resources_rate_window_s, lo=1, hi=86_400),
             resources_cache_ttl_s=_int("RESOURCES_CACHE_TTL_S", d.resources_cache_ttl_s, hi=604_800),
             resources_max_retries=_int("RESOURCES_MAX_RETRIES", d.resources_max_retries, hi=3),
+            tts_provider=os.environ.get("TTS_PROVIDER", d.tts_provider).strip().lower(),
+            tts_daily_limit=_int("TTS_DAILY_LIMIT", d.tts_daily_limit, hi=100_000),
+            tts_max_chars=_int("TTS_MAX_CHARS", d.tts_max_chars, lo=20, hi=2000),
             max_text_chars=_int("MAX_TEXT_CHARS", d.max_text_chars, lo=100, hi=20_000),
             max_attempt_chars=_int("MAX_ATTEMPT_CHARS", d.max_attempt_chars, lo=100, hi=5_000),
             max_image_bytes=_int("MAX_IMAGE_BYTES", d.max_image_bytes, lo=1024, hi=20 * 1024 * 1024),
