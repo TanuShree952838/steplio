@@ -69,7 +69,7 @@ flowchart TD
 | **Spoiler-free hints** | Hint prompt explicitly instructs Gemini to ask a Socratic question, never reveal the answer |
 | **Mermaid fallback** | `mermaid.render()` errors caught; raw code shown in `<pre>` — demo never crashes |
 | **VAPT-hardened backend** | No wildcard CORS, security headers middleware, rate limiting, no `str(e)` in responses, startup secret validation |
-| **Zero cold-start** | `--min-instances 1` on Cloud Run; demo-safe |
+| **Scale to zero** | `--min-instances 0` on Cloud Run to fit the $5/month budget (cold start is a few seconds) |
 | **Single-service deploy** | FastAPI serves both API and static HTML — no CDN, no separate frontend build |
 
 ---
@@ -217,7 +217,7 @@ Gemini 4 Sprints — Google DeepMind & Google Cloud (18 Dec 2026)
 | `fallbacks.js` | Sample breakdowns for the 4 starter topics (used when the AI fails) |
 | `resilience.js` | Staged progress and the inline error state with Retry / Load Sample Breakdown |
 | `router.js` | History-API routes: `/`, `/prompt-lab`, `/library`, `/about`, `/history` |
-| `library.js` | `/library` page. "Include paid" starts on (owner decision) and only the user's click changes it |
+| `library.js` | `/library` page. "Include paid" starts off (free first) and only the user's own click turns it on |
 | `tts.js` | Best available natural browser voice, audio player, optional server voice |
 | `history.js` | Browser-only history, resume, streaks (local days), JSON export/import |
 | `ui.js` | Home preview, resume strip, lesson rail, takeaway, About page, seasonal wordmark |
@@ -229,9 +229,26 @@ Progress lives in `localStorage` key `stepcheck_history_v1`. There are no accoun
 Run: `GEMINI_API_KEY=<real key> TRUSTED_PROXY_HOPS=0 python -m uvicorn main:app --port 8000`, then open http://127.0.0.1:8000. Add `?mock=1` for the offline demo.
 
 1. **AI failure**: stop the server or use a bad key, press Start. You see staged progress, then "Retry" and "Load Sample Breakdown". The sample works fully offline.
-2. **Library**: `/library` (reload it too). "Include paid" is on, so external paid links appear after the free lessons. Change search, category and level: it stays on. Turn it off: they disappear.
+2. **Library**: `/library` (reload it too). "Include paid" is off, so only free lessons show. Change search, category and level: it stays off. Turn it on: paid links appear after the free lessons.
 3. **Voice**: English & vocab chip, press Listen. Use pause and 0.85x / 1x / 1.2x in the bottom player.
 4. **History**: finish a lesson (sample is fine). The flame count becomes 1. Open `/history`: stats, calendar, the lesson. Leave a lesson half done, then Resume it from `/history` or the home strip. Export, clear, import.
 5. **About**: `/about` and the "What's next" footer link.
 6. **Prompt Lab with the AI down**: shows an inline error with "Try again" and "Use offline version".
 7. **Mobile**: narrow the window to about 360px on every page; nothing should scroll sideways.
+
+
+## Phase 3: Vertex AI, Firestore and the cost breaker (local)
+
+- Local with an AI Studio key: `GEMINI_API_KEY=... python -m uvicorn main:app`.
+- Local with Vertex: `gcloud auth application-default login`, then `GEMINI_BACKEND=vertex GOOGLE_CLOUD_PROJECT=<id> python -m uvicorn main:app`.
+- Shared state: `STATE_BACKEND=firestore`. The Firestore emulator is not installed here, so the Firestore adapter is tested against a fake client only.
+- `GET /api/capacity` tells the UI whether AI lessons are available. `POST /internal/budget-alert` is off unless `BUDGET_ALERT_AUDIENCE` and `BUDGET_INVOKER_EMAIL` are set.
+- All variables are listed in `.env.example`. Run the tests with `pytest tests -q`.
+
+## Tool integrations (MCP-style, no sign-in)
+
+- `tools/base.py` (`BaseToolAdapter`), `tools/registry.py` (`ToolRegistry`), `tools/calendar_tool.py`, `tools/gmeet_tool.py`, `tools/ics.py` (sanitising and .ics building).
+- `GET /api/tools` lists manifests (`name`, `description`, `inputSchema`, per-action schemas, `mode`, `configured`, `status`). `POST /api/tools/{tool}/execute` with `{action, params}` returns `{ok, data, mode, error}`. Params are validated against the action's schema (400 on failure, field names only).
+- Calendar: a Google Calendar link and an .ics file (10-minute reminder). Meet: an honest `Demo / Not Connected` stub, no link is created. Nothing is stored and nobody is invited.
+- `MCP_CALENDAR_ENABLED` / `MCP_GMEET_ENABLED` make the server refuse to start until a live adapter exists. To add one, subclass `BaseToolAdapter`, return `True` from `has_live_adapter()`, and implement `run()`.
+- UI: "Schedule Study Session" in the lesson takeaway (defaults to tomorrow 18:00 local time, 15 or 30 min) and a "Connect tools" panel on `/history`. Code: `static/js/tools.js`.

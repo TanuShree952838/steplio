@@ -28,6 +28,7 @@ from google.genai import errors as genai_errors
 from google.genai import types
 
 from config import Settings
+from services.store import MemoryStore, Store
 
 log = logging.getLogger("stepcheck.gemini")
 
@@ -130,15 +131,23 @@ def parse_json_object(raw: str) -> Any:
         raise
 
 
+def make_sdk_client(settings: Settings) -> Any:
+    """Vertex AI with the runtime service account (no key), or an AI Studio key for local development."""
+    http = types.HttpOptions(timeout=int(settings.gemini_timeout_s * 1000))
+    if settings.gemini_backend == "vertex":
+        return genai.Client(vertexai=True, project=settings.gcp_project, location=settings.gcp_location, http_options=http)
+    return genai.Client(api_key=settings.gemini_api_key, http_options=http)
+
+
 class GeminiClient:
-    def __init__(self, settings: Settings, client: Any | None = None):
+    def __init__(self, settings: Settings, client: Any | None = None, store: Store | None = None):
         self._s = settings
-        self._client = client or genai.Client(
-            api_key=settings.gemini_api_key,
-            http_options=types.HttpOptions(timeout=int(settings.gemini_timeout_s * 1000)),
-        )
+        self._client = client or make_sdk_client(settings)
+        self._store: Store = store or MemoryStore()
         self._sem: asyncio.Semaphore | None = None  # created lazily, inside the running loop
         self._cache: TTLCache[Any] = TTLCache(settings.cache_ttl_s, settings.cache_max_entries)
+        self._tripped_until = 0.0                   # cached "budget tripped" answer, re-checked every 30 s
+        self._tripped = False
 
     # -- public ------------------------------------------------------------
     async def generate(
@@ -149,9 +158,14 @@ class GeminiClient:
         parse: Callable[[Any], T],
         image: tuple[bytes, str] | None = None,
         cache_key: str | None = None,
+        shared: bool = False,
+        light: bool = False,
         label: str = "call",
     ) -> T:
         """Call Gemini in JSON mode and return ``parse(json)``.
+
+        ``shared`` also keeps the model's reply in the shared store (only for generic topics, see
+        ``store.is_shareable``). ``light`` turns off hidden reasoning for simple judgements.
 
         ``parse`` must raise ``ValueError`` (``pydantic.ValidationError`` is one)
         for unusable output; that counts as a failed attempt and is retried.
@@ -164,9 +178,15 @@ class GeminiClient:
             response_mime_type="application/json",
             temperature=self._s.gemini_temperature,
             max_output_tokens=self._s.gemini_max_output_tokens,
+            **self._light_config(light),
         )
-        return await self._run(config, contents, lambda r: self._extract(r, parse),
-                               cache_key=cache_key, label=label)
+
+        def finish(response: Any) -> tuple[T, dict]:
+            result, raw = self._extract(response, parse)
+            return result, {"raw": raw}
+
+        return await self._run(config, contents, finish, cache_key=cache_key, label=label, shared=shared,
+                               rebuild=lambda snap: parse(snap["raw"]))
 
     async def generate_grounded(
         self,
@@ -177,6 +197,8 @@ class GeminiClient:
         cache_key: str | None = None,
         cache_ttl: float | None = None,
         max_retries: int | None = None,
+        shared: bool = False,
+        budget: tuple[str, int] | None = None,
         label: str = "grounded",
     ) -> T:
         """Call Gemini with Google Search grounding and return ``parse(json, grounding)``.
@@ -192,14 +214,40 @@ class GeminiClient:
             max_output_tokens=self._s.gemini_max_output_tokens,
         )
 
-        def finish(response: Any) -> T:
-            return self._extract(response, lambda data: parse(data, _extract_grounding(response)))
+        def finish(response: Any) -> tuple[T, dict]:
+            g = _extract_grounding(response)
+            result, raw = self._extract(response, lambda data: parse(data, g))
+            return result, {"raw": raw, "g": {"domains": sorted(g.domains), "queries": g.queries, "html": g.suggestions_html}}
 
-        return await self._run(config, [user], finish, cache_key=cache_key, cache_ttl=cache_ttl,
-                               max_retries=max_retries, label=label)
+        def rebuild(snap: dict) -> T:
+            g = snap["g"]
+            return parse(snap["raw"], GroundingInfo(domains=set(g["domains"]), queries=list(g["queries"]), suggestions_html=g["html"]))
 
-    def is_cached(self, key: str) -> bool:
-        return self._cache.get(key) is not None
+        return await self._run(config, [user], finish, cache_key=cache_key, cache_ttl=cache_ttl, max_retries=max_retries,
+                               label=label, shared=shared, rebuild=rebuild, budget=budget)
+
+    def _light_config(self, light: bool) -> dict:
+        """Gemini 2.5 Flash bills hidden reasoning as output. Simple judgements do not need it."""
+        b = self._s.gemini_light_thinking_budget
+        if light and b >= 0 and "2.5" in self._s.gemini_model and "pro" not in self._s.gemini_model:
+            return {"thinking_config": types.ThinkingConfig(thinking_budget=b)}
+        return {}
+
+    def note_tripped(self) -> None:
+        """Called on the instance that received the budget alert, so it stops at once (others catch up within 30 s)."""
+        self._tripped, self._tripped_until = True, time.monotonic() + 30
+
+    async def _admit(self, budget: tuple[str, int] | None) -> None:
+        """The cost circuit breaker: refuse the call when the budget alert tripped or a daily cap is reached."""
+        now = time.monotonic()
+        if now >= self._tripped_until:
+            self._tripped, self._tripped_until = await self._store.is_tripped(), now + 30
+        if self._tripped:
+            raise UpstreamError("capacity")
+        if budget and not await self._store.take_daily(budget[0], budget[1]):
+            raise UpstreamError("capacity_" + budget[0])
+        if not await self._store.take_daily("gemini", self._s.gemini_daily_limit):
+            raise UpstreamError("capacity")
 
     # -- shared call loop ----------------------------------------------------
     async def _run(
@@ -212,18 +260,36 @@ class GeminiClient:
         label: str,
         cache_ttl: float | None = None,
         max_retries: int | None = None,
+        shared: bool = False,
+        rebuild: Callable[[dict], T] | None = None,
+        budget: tuple[str, int] | None = None,
     ) -> T:
         if cache_key:
             hit = self._cache.get(cache_key)
             if hit is not None:
-                log.info("gemini_cache_hit label=%s", label)
+                log.info("gemini_cache_hit label=%s level=1", label)
                 return hit.model_copy(deep=True) if hasattr(hit, "model_copy") else hit
+            if shared and rebuild:
+                snap = await self._store.cache_get(cache_key)
+                if snap is not None:
+                    try:
+                        result = rebuild(snap)
+                    except Exception:                      # stale shape after a deploy: treat as a miss
+                        log.info("gemini_cache_stale label=%s", label)
+                    else:
+                        log.info("gemini_cache_hit label=%s level=2", label)
+                        self._cache.set(cache_key, result, cache_ttl)
+                        return result.model_copy(deep=True) if hasattr(result, "model_copy") else result
+
+        admitted_budget = budget
 
         last_kind = "unavailable"
         last_code: Any = None
         retries = self._s.gemini_max_retries if max_retries is None else max_retries
         attempts = retries + 1
         for attempt in range(1, attempts + 1):
+            await self._admit(admitted_budget)       # raises UpstreamError("capacity...") outside the retry handling
+            admitted_budget = None                   # the per-feature cap counts requests; the global cap counts every billed attempt
             started = time.monotonic()
             try:
                 async with self._semaphore():
@@ -233,11 +299,13 @@ class GeminiClient:
                         ),
                         timeout=self._s.gemini_timeout_s + 2,
                     )
-                result = finish(response)
+                result, snapshot = finish(response)
                 log.info("gemini_ok label=%s attempt=%d ms=%d", label, attempt,
                          (time.monotonic() - started) * 1000)
                 if cache_key:
                     self._cache.set(cache_key, result, cache_ttl)
+                    if shared and rebuild:
+                        await self._store.cache_set(cache_key, snapshot, self._s.shared_cache_ttl_s)
                 return result
             except UpstreamError as exc:
                 last_kind = exc.kind
@@ -276,7 +344,7 @@ class GeminiClient:
         return base * (0.5 + random.random() / 2)  # jitter: 50-100% of base
 
     @staticmethod
-    def _extract(response: Any, parse: Callable[[Any], T]) -> T:
+    def _extract(response: Any, parse: Callable[[Any], T]) -> tuple[T, Any]:
         feedback = getattr(response, "prompt_feedback", None)
         if feedback is not None and getattr(feedback, "block_reason", None):
             raise UpstreamError("blocked")
@@ -289,6 +357,7 @@ class GeminiClient:
             reason = str(getattr(candidates[0], "finish_reason", "")) if candidates else ""
             raise UpstreamError("blocked" if "SAFETY" in reason or "PROHIBITED" in reason else "bad_output")
         try:
-            return parse(parse_json_object(text))
+            data = parse_json_object(text)
+            return parse(data), data
         except (ValueError, TypeError, KeyError):  # JSONDecodeError and ValidationError are ValueErrors
             raise UpstreamError("bad_output") from None

@@ -40,8 +40,13 @@ def _float(name: str, default: float, *, lo: float = 0.0, hi: float = 1e9) -> fl
 
 @dataclass(frozen=True)
 class Settings:
-    # --- secrets -----------------------------------------------------------
-    gemini_api_key: str = ""
+    # --- Gemini backend ----------------------------------------------------
+    # "aistudio": API key (local development). "vertex": Vertex AI / Agent Platform with the
+    # service account's own credentials (ADC), so there is no key to leak. Production uses vertex.
+    gemini_backend: str = "aistudio"
+    gemini_api_key: str = ""             # aistudio only; never logged
+    gcp_project: str = ""                # vertex only
+    gcp_location: str = "asia-south1"    # vertex only; "global" if the model is not served there
 
     # --- model & upstream behaviour ---------------------------------------
     gemini_model: str = "gemini-2.5-flash"
@@ -52,6 +57,8 @@ class Settings:
     gemini_temperature: float = 0.4
     gemini_max_output_tokens: int = 4096
     gemini_max_concurrency: int = 8      # in-flight Gemini calls per instance
+    gemini_light_thinking_budget: int = 0   # hints, checks and prompt scoring need no hidden reasoning; -1 = model default
+    gemini_daily_limit: int = 100        # billed Gemini calls per UTC day, across instances when state is shared
 
     # --- resources ("Go Deeper"): Google Search grounding is billed per grounded call ---
     resources_daily_limit: int = 200      # grounded calls per instance per UTC day
@@ -76,25 +83,60 @@ class Settings:
     rate_limit_window_s: int = 60        # ... per window, per client IP
     trusted_proxy_hops: int = 1          # proxies in front of us (Cloud Run = 1)
 
-    # --- cache (in-memory, per instance, idempotency + latency) ------------
+    # --- cache: in-memory per instance (L1) plus optional shared Firestore copy (L2) ---
     cache_ttl_s: int = 600
     cache_max_entries: int = 128
+    shared_cache_ttl_s: int = 86_400     # L2 lifetime; only generic text-only lessons are ever shared
+
+    # --- shared state ("memory" = per instance; "firestore" = shared across instances) ---
+    state_backend: str = "memory"
+    firestore_database: str = "(default)"
+
+    # --- budget alert (Cloud Billing budget -> Pub/Sub push -> /internal/budget-alert) ---
+    budget_alert_audience: str = ""      # the service URL the push token is issued for; empty = endpoint off
+    budget_invoker_email: str = ""       # the only service account allowed to call it
+    budget_trip_ratio: float = 0.9       # stop AI calls once spend reaches this share of the budget
 
     # --- runtime -----------------------------------------------------------
     port: int = 8080
     log_level: str = "INFO"
+    mcp_calendar_enabled: bool = False   # a live adapter does not exist yet: setting this makes startup fail
+    mcp_gmeet_enabled: bool = False
+    log_json: bool = False               # structured logs for Cloud Logging (on automatically on Cloud Run)
 
     @classmethod
     def from_env(cls) -> "Settings":
         key = os.environ.get("GEMINI_API_KEY", "").strip()
-        if not key:
+        project = (os.environ.get("GOOGLE_CLOUD_PROJECT", "") or os.environ.get("GCP_PROJECT", "")).strip()
+        backend = os.environ.get("GEMINI_BACKEND", "").strip().lower() or ("aistudio" if key else "vertex" if project else "")
+        if backend not in ("aistudio", "vertex"):
             raise RuntimeError(
-                "GEMINI_API_KEY environment variable is required. "
-                "Export it (see .env.example) before starting the server."
+                "Set GEMINI_API_KEY (local development) or GOOGLE_CLOUD_PROJECT with GEMINI_BACKEND=vertex. See .env.example."
             )
+        if backend == "aistudio" and not key:
+            raise RuntimeError("GEMINI_API_KEY environment variable is required for GEMINI_BACKEND=aistudio.")
+        if backend == "vertex" and not project:
+            raise RuntimeError("GOOGLE_CLOUD_PROJECT environment variable is required for GEMINI_BACKEND=vertex.")
+        state = os.environ.get("STATE_BACKEND", "memory").strip().lower() or "memory"
+        if state not in ("memory", "firestore"):
+            raise RuntimeError("STATE_BACKEND must be 'memory' or 'firestore'")
         d = cls()
         return cls(
+            gemini_backend=backend,
             gemini_api_key=key,
+            gcp_project=project,
+            gcp_location=os.environ.get("GOOGLE_CLOUD_LOCATION", d.gcp_location).strip() or d.gcp_location,
+            gemini_light_thinking_budget=_int("GEMINI_LIGHT_THINKING_BUDGET", d.gemini_light_thinking_budget, lo=-1, hi=24576),
+            gemini_daily_limit=_int("GEMINI_DAILY_LIMIT", d.gemini_daily_limit, hi=1_000_000),
+            shared_cache_ttl_s=_int("SHARED_CACHE_TTL_S", d.shared_cache_ttl_s, hi=604_800),
+            state_backend=state,
+            firestore_database=os.environ.get("FIRESTORE_DATABASE", d.firestore_database).strip() or d.firestore_database,
+            budget_alert_audience=os.environ.get("BUDGET_ALERT_AUDIENCE", "").strip(),
+            budget_invoker_email=os.environ.get("BUDGET_INVOKER_EMAIL", "").strip().lower(),
+            budget_trip_ratio=_float("BUDGET_TRIP_RATIO", d.budget_trip_ratio, lo=0.1, hi=1.0),
+            mcp_calendar_enabled=os.environ.get("MCP_CALENDAR_ENABLED", "").strip().lower() in ("1", "true", "yes"),
+            mcp_gmeet_enabled=os.environ.get("MCP_GMEET_ENABLED", "").strip().lower() in ("1", "true", "yes"),
+            log_json=os.environ.get("LOG_JSON", "").strip().lower() in ("1", "true", "yes") or bool(os.environ.get("K_SERVICE")),
             gemini_model=os.environ.get("GEMINI_MODEL", d.gemini_model).strip() or d.gemini_model,
             gemini_timeout_s=_float("GEMINI_TIMEOUT_S", d.gemini_timeout_s, lo=1, hi=120),
             gemini_max_retries=_int("GEMINI_MAX_RETRIES", d.gemini_max_retries, hi=5),

@@ -17,6 +17,7 @@ from __future__ import annotations
 import base64
 import binascii
 import hashlib
+import json
 import logging
 import re
 import time
@@ -42,7 +43,10 @@ from schemas import (
     TeachBackRequest,
     TTSRequest,
 )
+from services import budget as budget_service
 from services import mermaid_guard, prompts
+from services.store import Store, build_store, is_shareable
+from tools.registry import build_registry
 from services.tts import build_provider as build_tts_provider
 from services.gemini_client import GeminiClient, UpstreamError
 
@@ -77,25 +81,6 @@ class RateLimiter:
             return False
         recent.append(now)
         self._hits[key] = recent
-        return True
-
-
-class DailyCounter:
-    """Per-instance cap on billed calls per UTC day: a cost circuit breaker, not an accounting tool."""
-
-    def __init__(self, limit: int, clock=time.time):
-        self._limit, self._clock = limit, clock
-        self._day, self._used = self._today(), 0
-
-    def _today(self) -> int:
-        return int(self._clock() // 86_400)
-
-    def take(self) -> bool:
-        if self._today() != self._day:
-            self._day, self._used = self._today(), 0
-        if self._used >= self._limit:
-            return False
-        self._used += 1
         return True
 
 
@@ -135,8 +120,11 @@ def decode_image(b64: str, max_bytes: int) -> tuple[bytes, str]:
     raise HTTPException(status_code=400, detail="Unsupported image format")
 
 
+CACHE_VERSION = "v2"      # bump when prompts or response shapes change so shared entries are not reused
+
+
 def _key(kind: str, *parts: str) -> str:
-    h = hashlib.sha256(kind.encode())
+    h = hashlib.sha256(f"{CACHE_VERSION}:{kind}".encode())
     for p in parts:
         h.update(b"\x00")
         h.update(p.encode())
@@ -167,22 +155,52 @@ def assemble_analysis(raw, *, clarified: bool, max_steps: int) -> AnalyzeRespons
 
 
 # ---------------------------------------------------------------------------
+# Logging
+# ---------------------------------------------------------------------------
+
+class JsonFormatter(logging.Formatter):
+    """One JSON object per line, in the shape Cloud Logging understands. Only whitelisted metadata is
+    added (event, route, status, latency); learner text, images and keys are never log fields."""
+
+    def format(self, record: logging.LogRecord) -> str:
+        out = {"severity": record.levelname, "message": record.getMessage(), "logger": record.name}
+        fields = getattr(record, "fields", None)
+        if isinstance(fields, dict):
+            out.update({k: v for k, v in fields.items() if isinstance(v, (int, float, bool)) or (isinstance(v, str) and len(v) <= 64)})
+        if record.exc_info:
+            out["exception"] = record.exc_info[0].__name__ if record.exc_info[0] else "error"   # type only, never the message
+        return json.dumps(out, separators=(",", ":"))
+
+
+def configure_logging(s: Settings) -> None:
+    handler = logging.StreamHandler()
+    handler.setFormatter(JsonFormatter() if s.log_json else logging.Formatter("%(asctime)s %(levelname)s %(name)s %(message)s"))
+    root = logging.getLogger()
+    root.handlers[:] = [handler]
+    root.setLevel(s.log_level)
+    for noisy in ("httpx", "httpcore", "google_genai", "google.auth", "urllib3"):
+        logging.getLogger(noisy).setLevel(logging.WARNING)      # request URLs and SDK chatter stay out of the logs
+
+
+# ---------------------------------------------------------------------------
 # App factory
 # ---------------------------------------------------------------------------
 
-def create_app(settings: Optional[Settings] = None, gemini: Optional[GeminiClient] = None, tts: Any = None) -> FastAPI:
+def create_app(settings: Optional[Settings] = None, gemini: Optional[GeminiClient] = None, tts: Any = None,
+               store: Optional[Store] = None, verify_token: Optional[budget_service.VerifyToken] = None) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         s = settings or get_settings()          # raises if GEMINI_API_KEY is missing
-        logging.basicConfig(level=s.log_level, format="%(asctime)s %(levelname)s %(name)s %(message)s")
+        configure_logging(s)
         app.state.settings = s
-        app.state.gemini = gemini or GeminiClient(s)
+        app.state.store = store or build_store(s)
+        app.state.gemini = gemini or GeminiClient(s, store=app.state.store)
+        app.state.verify_token = verify_token or budget_service.verify_push_token
+        app.state.tools = build_registry(s)     # raises at startup if a tool flag asks for a live adapter that does not exist
         app.state.limiter = RateLimiter(s.rate_limit_max, s.rate_limit_window_s)
         app.state.resources_limiter = RateLimiter(s.resources_rate_max, s.resources_rate_window_s)
-        app.state.resources_budget = DailyCounter(s.resources_daily_limit)
         app.state.tts = tts or build_tts_provider(s.tts_provider)     # None unless explicitly enabled
-        app.state.tts_budget = DailyCounter(s.tts_daily_limit)
-        log.info("startup model=%s port=%s", s.gemini_model, s.port)
+        log.info("startup backend=%s model=%s state=%s port=%s", s.gemini_backend, s.gemini_model, s.state_backend, s.port)
         yield
 
     # No OpenAPI schema or interactive docs in any environment.
@@ -222,8 +240,10 @@ def create_app(settings: Optional[Settings] = None, gemini: Optional[GeminiClien
         for name in ("server", "x-powered-by"):
             if name in h:
                 del h[name]
-        log.info("req id=%s %s %s -> %d %dms", rid, request.method, request.url.path,
-                 response.status_code, (time.monotonic() - started) * 1000)
+        ms = int((time.monotonic() - started) * 1000)
+        log.info("req id=%s %s %s -> %d %dms", rid, request.method, request.url.path, response.status_code, ms,
+                 extra={"fields": {"event": "http", "route": request.url.path, "method": request.method,
+                                   "status": response.status_code, "ms": ms, "rid": rid}})
         return response
 
     # ---- error mapping: generic messages only ----------------------------
@@ -240,9 +260,11 @@ def create_app(settings: Optional[Settings] = None, gemini: Optional[GeminiClien
             "blocked": (422, "That content could not be processed. Try rephrasing."),
             "bad_output": (502, "The AI returned an unusable answer. Please try again."),
             "misconfigured": (503, "The AI service is not set up correctly on this server."),
+            "capacity": (503, "stepcheck has reached its AI limit for now. Sample lessons still work. It resets tomorrow."),
+            "capacity_resources": (503, "Resource suggestions are at capacity for today. Try again tomorrow."),
         }
         status, detail = table.get(exc.kind, (502, "The AI service is unavailable. Please try again."))
-        headers = {"Retry-After": "5"} if status == 503 else None
+        headers = {"Retry-After": "3600" if exc.kind.startswith("capacity") else "5"} if status == 503 else None
         return JSONResponse(status_code=status, content={"detail": detail}, headers=headers)
 
     @app.exception_handler(Exception)
@@ -278,7 +300,7 @@ def create_app(settings: Optional[Settings] = None, gemini: Optional[GeminiClien
         s, _ = guard(request)
         if len(req.text) > s.tts_max_chars:
             raise HTTPException(status_code=400, detail="Text is too long to read aloud")
-        if not request.app.state.tts_budget.take():
+        if not await request.app.state.store.take_daily("tts", s.tts_daily_limit):
             raise HTTPException(status_code=503, detail="Voice is at capacity for today", headers={"Retry-After": "3600"})
         try:
             audio, content_type = await provider.synthesize(req.text, req.lang, req.speed)
@@ -294,6 +316,60 @@ def create_app(settings: Optional[Settings] = None, gemini: Optional[GeminiClien
     async def health():
         return {"status": "ok", "timestamp": int(time.time())}
 
+    @app.get("/api/tools")
+    async def list_tools(request: Request):
+        return {"tools": request.app.state.tools.manifests()}
+
+    @app.post("/api/tools/{tool_name}/execute")
+    async def execute_tool(tool_name: str, request: Request):
+        s: Settings = request.app.state.settings
+        if not request.app.state.limiter.allow(client_ip(request, s.trusted_proxy_hops)):
+            raise HTTPException(status_code=429, detail="Too many requests. Please wait.",
+                                headers={"Retry-After": str(s.rate_limit_window_s)})
+        try:
+            body = await request.json()
+        except ValueError:
+            body = None
+        if not isinstance(body, dict):
+            return JSONResponse(status_code=400, content={"ok": False, "data": None, "mode": "mock", "error": "Send a JSON object"})
+        status, result = request.app.state.tools.execute(tool_name, body.get("action"), body.get("params"))
+        return JSONResponse(status_code=status, content=result)
+
+    @app.get("/api/capacity")
+    async def capacity(request: Request):
+        """Lets the UI say "AI is paused for today" instead of failing on the first click."""
+        st, s = request.app.state.store, request.app.state.settings
+        if await st.is_tripped():
+            return {"available": False}
+        return {"available": await st.used_today("gemini") < s.gemini_daily_limit}
+
+    @app.post("/internal/budget-alert", include_in_schema=False)
+    async def budget_alert(request: Request):
+        s: Settings = request.app.state.settings
+        if not s.budget_alert_audience or not s.budget_invoker_email:
+            raise HTTPException(status_code=404, detail="Not found")
+        auth = request.headers.get("authorization", "")
+        token = auth[7:].strip() if auth.lower().startswith("bearer ") else ""
+        if not token or not await request.app.state.verify_token(token, s.budget_alert_audience, s.budget_invoker_email):
+            log.warning("budget_alert_rejected")
+            raise HTTPException(status_code=401, detail="Unauthorized")
+        try:
+            envelope = await request.json()
+        except ValueError:
+            envelope = None
+        parsed = budget_service.parse_notification(envelope)
+        if parsed is None:
+            log.warning("budget_alert_unparseable")      # acknowledge anyway: a retry would not fix a malformed message
+            return Response(status_code=204)
+        cost, budget = parsed
+        ratio = cost / budget
+        log.warning("budget_alert ratio=%.2f", ratio)
+        if ratio >= s.budget_trip_ratio:
+            await request.app.state.store.trip({"cost": round(cost, 2), "budget": round(budget, 2)})
+            request.app.state.gemini.note_tripped()
+            log.error("budget_tripped ratio=%.2f ai_calls_stopped_until_next_month", ratio)
+        return Response(status_code=204)
+
     @app.post("/api/analyze")
     async def analyze(req: AnalyzeRequest, request: Request):
         s, ai = guard(request)
@@ -305,8 +381,9 @@ def create_app(settings: Optional[Settings] = None, gemini: Optional[GeminiClien
         n_steps = schemas.step_count(req.minutes)
         key = _key("analyze", depth, str(n_steps), req.text, req.clarification or "",
                    hashlib.sha256(image[0]).hexdigest() if image else "")
+        share = is_shareable(req.text, has_image=image is not None, has_clarification=bool(req.clarification))
         return await ai.generate(
-            system=system, user=user, image=image, cache_key=key, label="analyze",
+            system=system, user=user, image=image, cache_key=key, label="analyze", shared=share,
             parse=lambda raw: assemble_analysis(raw, clarified=bool(req.clarification), max_steps=n_steps),
         )
 
@@ -315,13 +392,13 @@ def create_app(settings: Optional[Settings] = None, gemini: Optional[GeminiClien
         s, ai = guard(request)
         system, user = prompts.build_check_step(req)
         if req.request_hint:
-            hint = await ai.generate(system=system, user=user, parse=schemas.parse_hint, label="hint")
+            hint = await ai.generate(system=system, user=user, parse=schemas.parse_hint, label="hint", light=True)
             return {"hint": hint.hint}
         if not req.attempt:
             raise HTTPException(status_code=400, detail="An attempt is required")
         key = _key("check", schemas.resolve_depth(req.depth, req.audience), req.topic, str(req.milestone_id), req.milestone_goal, req.attempt)
         result = await ai.generate(system=system, user=user, parse=schemas.parse_check_step,
-                                   cache_key=key, label="check")
+                                   cache_key=key, label="check", light=True)
         return result.model_dump(exclude={"hint"}, exclude_none=True)
 
     @app.post("/api/teach-back")
@@ -341,7 +418,7 @@ def create_app(settings: Optional[Settings] = None, gemini: Optional[GeminiClien
         s, ai = guard(request)
         system, user = prompts.build_prompt_lab(req)
         key = _key("lab", req.idea, req.role, req.depth, req.format, req.tone, "|".join(req.guardrails))
-        return await ai.generate(system=system, user=user, cache_key=key, label="promptlab",
+        return await ai.generate(system=system, user=user, cache_key=key, label="promptlab", light=True,
                                  parse=lambda raw: schemas.parse_prompt_lab(raw, req.idea))
 
     @app.post("/api/resources")
@@ -355,13 +432,11 @@ def create_app(settings: Optional[Settings] = None, gemini: Optional[GeminiClien
         bucket = 5 if req.duration_minutes <= 5 else 30 if req.duration_minutes >= 30 else 15
         key = _key("res", depth, str(bucket), " ".join(req.topic.lower().split()),
                    req.preferred_format, str(req.include_paid))
-        if not ai.is_cached(key) and not request.app.state.resources_budget.take():
-            raise HTTPException(status_code=503, detail="Resource suggestions are at capacity for today. Try again tomorrow.",
-                                headers={"Retry-After": "3600"})
         system, user = prompts.build_resources(req)
         return await ai.generate_grounded(
             system=system, user=user, cache_key=key, cache_ttl=s.resources_cache_ttl_s,
-            max_retries=s.resources_max_retries, label="resources",
+            max_retries=s.resources_max_retries, label="resources", shared=True,
+            budget=("resources", s.resources_daily_limit),
             parse=lambda raw, g: schemas.parse_resources(raw, g, include_paid=req.include_paid,
                                                          preferred_format=req.preferred_format),
         )

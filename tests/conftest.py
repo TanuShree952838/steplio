@@ -56,10 +56,10 @@ def make_settings(**kw) -> Settings:
     return Settings(**base)
 
 
-def make_client(replies, **kw):
+def make_client(replies, store=None, **kw):
     settings = make_settings(**kw)
     sdk = FakeSDK(replies)
-    return settings, sdk, GeminiClient(settings, client=sdk)
+    return settings, sdk, GeminiClient(settings, client=sdk, store=store)
 
 
 def _drill(q="Which is safer?"):
@@ -121,9 +121,11 @@ def api():
     from fastapi.testclient import TestClient
     opened = []
 
-    def build(replies, **kw):
-        settings, sdk, client = make_client(replies, **kw)
-        tc = TestClient(create_app(settings=settings, gemini=client))
+    def build(replies, store=None, **kw):
+        from services.store import MemoryStore
+        store = store or MemoryStore()
+        settings, sdk, client = make_client(replies, store=store, **kw)
+        tc = TestClient(create_app(settings=settings, gemini=client, store=store))
         tc.__enter__()
         opened.append(tc)
         return tc, sdk

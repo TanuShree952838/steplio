@@ -172,8 +172,13 @@
     deeper.textContent = 'Go deeper ↗';
     deeper.onclick = () => { setCanvasView('deeper'); window.scrollTo({ top: 0, behavior: 'smooth' }); };
     const listen = StepcheckTTS.listenButton(() => `${act.title}. ${act.goal || act.summary}`, 'Listen');
-    row.append(lab, deeper, listen);
-    card.append(head, next, recap, row);
+    const sched = StepcheckTools.scheduleControl(() => a.topic_title, { notes: () => `Next step: ${act.title}. ${act.goal || act.summary || ''}` });
+    const conn = document.createElement('a');
+    conn.href = '/history'; conn.dataset.nav = '/history';
+    conn.className = 'text-xs text-m3-blue hover:underline px-1';
+    conn.textContent = 'Connect tools';
+    row.append(lab, sched.button, deeper, listen, conn);
+    card.append(head, next, recap, row, sched.panel);
   }
 
   // ---------------- celebration ----------------
@@ -287,8 +292,37 @@
     };
   }
 
+  // ---------------- capacity notice ----------------
+  // Cost protection can pause AI lessons for the day. Say so up front instead of failing on the first click.
+  async function checkCapacity() {
+    if (USE_MOCK_DATA) return;       // the offline demo never calls the server
+    let available = true;
+    try {
+      const r = await fetch('/api/capacity');
+      if (r.ok) available = (await r.json()).available !== false;
+    } catch (_e) { /* offline: the normal error handling covers real calls */ }
+    let box = $('capacity-notice');
+    if (available) { if (box) box.classList.add('hidden'); return; }
+    if (!box) {
+      box = document.createElement('div');
+      box.id = 'capacity-notice';
+      box.setAttribute('role', 'status');
+      box.className = 'w-full max-w-[1120px] mb-4 px-4 py-3 rounded-2xl bg-m3-amberSoft border border-m3-amber/40 text-xs text-m3-text flex flex-wrap items-center gap-3';
+      box.innerHTML = '<span class="flex-1 min-w-[220px]"><strong class="text-m3-amberText">AI lessons are paused for now.</strong> stepcheck has reached its daily limit, which keeps it free. It resets tomorrow. Sample lessons still work.</span>';
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'px-4 py-1.5 rounded-full bg-m3-blue text-white font-semibold';
+      b.textContent = 'Try a sample lesson';
+      b.onclick = () => { $('topic-input').value = $('topic-input').value.trim() || 'Spot an AI voice clone or UPI QR payment scam'; loadSampleBreakdown(); };
+      box.appendChild(b);
+      $('home-view').insertBefore(box, $('home-view').firstChild);
+    }
+    box.classList.remove('hidden');
+  }
+
   function init() {
     injectStyle();
+    checkCapacity();
     renderPreview();
     startPreviewTimer();
     $('preview-try').onclick = () => prefillChip('Spot an AI voice clone or UPI QR payment scam', 15, 'beginner');
@@ -328,5 +362,5 @@
   }
 
   init();
-  window.StepcheckUI = { celebrate, METHOD, activeSeason, refreshContinue };
+  window.StepcheckUI = { checkCapacity, celebrate, METHOD, activeSeason, refreshContinue };
 })();

@@ -1,4 +1,4 @@
-/* Explore Library page (/library). Free lessons are listed first; paid external links follow when "Include paid" is on (the default, by owner decision). */
+/* Explore Library page (/library). Free lessons are listed first; paid external links appear only when "Include paid" is on. It is OFF by default and only the user's own click turns it on. */
 (function () {
   'use strict';
 
@@ -18,7 +18,7 @@
   ];
 
   // Default ON. Only the toggle's own click changes it: filters, search and "Clear filters" never touch it.
-  const f = { q: '', cat: 'all', level: 'all', paid: true };
+  const f = { q: '', cat: 'all', level: 'all', paid: false };
 
   function steps(item) { return targetStepCount(item.minutes || 15); }
 

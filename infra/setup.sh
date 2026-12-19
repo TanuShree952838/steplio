@@ -118,8 +118,10 @@ if exists firestore databases describe --database="(default)"; then echo "exists
   g firestore databases create --database="(default)" --location="$REGION" --type=firestore-native --delete-protection
 fi
 # Cached analyses expire on their own (TTL deletion is billed as ordinary deletes, kept small).
-g firestore fields ttls update expires_at --collection-group=cache --enable-ttl --async >/dev/null || \
-  echo "   (TTL policy not applied; re-run after the database is ready)"
+for coll in cache limits; do
+  g firestore fields ttls update expires_at --collection-group="$coll" --enable-ttl --async >/dev/null || \
+    echo "   (TTL policy for $coll not applied; re-run after the database is ready)"
+done
 
 # ---------------------------------------------------------------------------
 say "Budget alerts: Pub/Sub topic and $BUDGET_USD USD budget"
