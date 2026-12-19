@@ -55,7 +55,7 @@ function renderMilestones() {
           <p class="text-[11px] font-bold uppercase text-m3-blue">⚡ 30-Sec Quick Check</p>
           <p class="text-xs font-medium text-m3-text">${escapeHtml(drill.q)}</p>
           <div class="space-y-1.5">
-            ${drill.opts.map((o, oi) => `<button type="button" onclick="answerMicroDrill(${idx}, ${oi})" class="w-full text-left px-3 py-1.5 rounded-lg text-xs bg-m3-surface border border-m3-border hover:border-m3-blue">${escapeHtml(o.l)}</button>`).join('')}
+            ${drill.opts.map((o, oi) => `<button type="button" data-action="answerMicroDrill" data-args="[${idx},${oi}]" class="w-full text-left px-3 py-1.5 rounded-lg text-xs bg-m3-surface border border-m3-border hover:border-m3-blue">${escapeHtml(o.l)}</button>`).join('')}
           </div>
           <div id="drill-fb-${idx}" class="hidden text-xs"></div>
         </div>
@@ -69,7 +69,7 @@ function renderMilestones() {
         <textarea
           rows="3"
           maxlength="1000"
-          oninput="state.attempts[${idx}] = this.value"
+          data-on-input="setAttempt" data-args="[${idx}]"
           placeholder="Write your attempt or reasoning..."
           class="w-full px-3 py-2 rounded-xl text-xs sm:text-sm bg-m3-bg border border-m3-border focus:outline-none focus:border-m3-blue focus:bg-m3-surface resize-none"
         >${escapeHtml(state.attempts[idx] || '')}</textarea>
@@ -78,10 +78,10 @@ function renderMilestones() {
         ${drillBox}
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div class="flex items-center gap-1.5">
-            <button type="button" onclick="handleHint(${idx})" class="px-3 py-1.5 rounded-full text-xs font-medium bg-m3-bg border border-m3-border hover:bg-m3-amberSoft hover:text-m3-amberText">💡 Hint</button>
-            ${drill && !state.microDrillVisible[idx] ? `<button type="button" onclick="state.microDrillVisible[${idx}]=true;renderMilestones()" class="px-3 py-1.5 rounded-full text-xs font-medium bg-m3-blueSoft/70 text-m3-blue">⚡ 30s Check</button>` : ''}
+            <button type="button" data-action="handleHint" data-args="[${idx}]" class="px-3 py-1.5 rounded-full text-xs font-medium bg-m3-bg border border-m3-border hover:bg-m3-amberSoft hover:text-m3-amberText">💡 Hint</button>
+            ${drill && !state.microDrillVisible[idx] ? `<button type="button" data-action="showMicroDrill" data-args="[${idx}]" class="px-3 py-1.5 rounded-full text-xs font-medium bg-m3-blueSoft/70 text-m3-blue">⚡ 30s Check</button>` : ''}
           </div>
-          <button type="button" onclick="handleCheckStep(${idx})" class="px-4 py-1.5 rounded-full text-xs font-semibold bg-m3-blue text-white hover:bg-m3-blueHover">Check step</button>
+          <button type="button" data-action="handleCheckStep" data-args="[${idx}]" class="px-4 py-1.5 rounded-full text-xs font-semibold bg-m3-blue text-white hover:bg-m3-blueHover">Check step</button>
         </div>
       </div>
     `;

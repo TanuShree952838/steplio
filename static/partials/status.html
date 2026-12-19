@@ -44,9 +44,9 @@
         <p id="analyze-error-msg" class="text-sm text-m3-muted mt-1"></p>
       </div>
       <div class="flex flex-wrap items-center justify-center gap-2.5">
-        <button type="button" id="analyze-retry-btn" onclick="retryAnalyze()" class="px-5 py-2.5 rounded-full text-sm font-semibold text-white bg-m3-blue hover:bg-m3-blueHover shadow-m3-sm">Retry</button>
-        <button type="button" onclick="loadSampleBreakdown()" class="px-5 py-2.5 rounded-full text-sm font-semibold bg-m3-surface border border-m3-border text-m3-text hover:border-m3-blue">Load Sample Breakdown</button>
-        <button type="button" onclick="goHome(false)" class="px-4 py-2.5 rounded-full text-sm font-medium text-m3-muted hover:text-m3-text">Edit topic</button>
+        <button type="button" id="analyze-retry-btn" data-action="retryAnalyze" class="px-5 py-2.5 rounded-full text-sm font-semibold text-white bg-m3-blue hover:bg-m3-blueHover shadow-m3-sm">Retry</button>
+        <button type="button" data-action="loadSampleBreakdown" class="px-5 py-2.5 rounded-full text-sm font-semibold bg-m3-surface border border-m3-border text-m3-text hover:border-m3-blue">Load Sample Breakdown</button>
+        <button type="button" data-action="goHome" data-args='[false]' class="px-4 py-2.5 rounded-full text-sm font-medium text-m3-muted hover:text-m3-text">Edit topic</button>
       </div>
       <p class="text-xs text-m3-muted">The sample is a ready-made lesson on <span id="analyze-error-sample-label" class="font-semibold text-m3-text"></span>. It is not generated from your topic and works without the AI.</p>
     </div>

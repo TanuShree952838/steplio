@@ -455,3 +455,34 @@ def test_partials_cannot_be_used_to_read_other_files(tmp_path):
     (tmp_path / "index.html").write_text("<!--@include partials/ok.html-->\n<!--@include partials/../secret.txt-->\n<!--@include /etc/passwd-->")
     out = compose_page(tmp_path)
     assert "<p>ok</p>" in out and "TOP SECRET" not in out and "@include partials/../secret.txt" in out
+
+
+def test_csp_refuses_inline_scripts_and_the_page_has_none(api):
+    import re
+    c, _ = api([])
+    r = c.get("/")
+    script_src = re.search(r"script-src ([^;]*)", r.headers["content-security-policy"]).group(1)
+    assert "'unsafe-inline'" not in script_src and "'unsafe-eval'" not in script_src
+    assert not re.search(r"<script(?![^>]*\bsrc=)[^>]*>", r.text)                    # no inline script blocks
+    assert not re.search(r"\son(click|input|change|keydown|keyup|submit|load|error)=", r.text)   # no inline handlers
+    assert "javascript:" not in r.text
+
+
+def test_every_action_used_in_markup_is_registered(api):
+    import re
+    from pathlib import Path
+    static = Path(__file__).resolve().parent.parent / "static"
+    used = set()
+    for f in [*static.glob("partials/*.html"), *static.glob("js/**/*.js")]:
+        used |= set(re.findall(r'data-(?:action|on-\w+)="([A-Za-z]+)"', f.read_text()))
+    used.discard("name")                                                              # the example in actions.js
+    registered = set(re.findall(r"\b([A-Za-z]+): \(", (static / "js/actions-registry.js").read_text()))
+    assert used and used <= registered, sorted(used - registered)
+
+
+def test_go_deeper_never_turns_paid_on_by_itself():
+    from pathlib import Path
+    root = Path(__file__).resolve().parent.parent / "static"
+    assert "autoPaid: false" in (root / "js/features/go-deeper.js").read_text()
+    box = [l for l in (root / "partials/workspace.html").read_text().splitlines() if 'id="res-autopaid"' in l]
+    assert len(box) == 1 and " checked" not in box[0]

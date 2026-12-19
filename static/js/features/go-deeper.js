@@ -2,7 +2,7 @@
 // -----------------------------------------------------------------------
 // GO DEEPER: curated live resources (backend uses Gemini + Google Search grounding)
 // -----------------------------------------------------------------------
-const resState = { items: [], html: '', loading: false, error: '', fetchedPaid: false, format: 'all', free: true, autoPaid: true, topic: '', mock: false };
+const resState = { items: [], html: '', loading: false, error: '', fetchedPaid: false, format: 'all', free: true, autoPaid: false, topic: '', mock: false };
 const RES_FORMATS = [
   ['all', 'All'], ['youtube', '🎥 Watch (YouTube)'], ['article', '📄 Read (Free Articles / Docs)'],
   ['book', '📚 Books'], ['course', '🎓 Paid Courses'],

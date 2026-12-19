@@ -4,7 +4,7 @@
   <section id="english-coach-view" class="hidden py-5 space-y-4 fade-slide-in">
     <div class="bg-m3-surface border border-m3-border rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-2 shadow-m3-sm">
       <div class="flex items-center gap-3">
-        <button type="button" onclick="goHome(false)" class="inline-flex items-center gap-1 text-xs font-semibold text-m3-muted hover:text-m3-blue">
+        <button type="button" data-action="goHome" data-args='[false]' class="inline-flex items-center gap-1 text-xs font-semibold text-m3-muted hover:text-m3-blue">
           <span class="material-symbols-outlined text-[16px]">arrow_back</span>
           <span>New topic</span>
         </button>
@@ -29,8 +29,8 @@
               <h2 id="en-current-word" class="font-display text-2xl sm:text-3xl font-bold text-m3-text">Pronunciation</h2>
             </div>
             <div class="flex items-center gap-2">
-              <button type="button" onclick="speakCurrentWord(1.0)" class="inline-flex items-center gap-1 px-4 py-2 rounded-full text-xs font-semibold bg-m3-blue text-white hover:bg-m3-blueHover">🔊 Listen</button>
-              <button type="button" onclick="speakCurrentWord(0.7)" class="inline-flex items-center gap-1 px-3.5 py-2 rounded-full text-xs font-semibold bg-m3-surface border border-m3-border text-m3-text hover:border-m3-blue">🐢 Slow</button>
+              <button type="button" data-action="speakCurrentWord" data-args='[1.0]' class="inline-flex items-center gap-1 px-4 py-2 rounded-full text-xs font-semibold bg-m3-blue text-white hover:bg-m3-blueHover">🔊 Listen</button>
+              <button type="button" data-action="speakCurrentWord" data-args='[0.7]' class="inline-flex items-center gap-1 px-3.5 py-2 rounded-full text-xs font-semibold bg-m3-surface border border-m3-border text-m3-text hover:border-m3-blue">🐢 Slow</button>
             </div>
           </div>
 
@@ -48,15 +48,15 @@
           </div>
 
           <div>
-            <button type="button" onclick="toggleRealSentence()" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold bg-m3-blueSoft text-m3-blue hover:bg-m3-blue hover:text-white">
+            <button type="button" data-action="toggleRealSentence" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold bg-m3-blueSoft text-m3-blue hover:bg-m3-blue hover:text-white">
               <span class="material-symbols-outlined text-[15px]">chat_bubble</span>
               <span id="en-sentence-toggle-label">Use it in a real sentence</span>
             </button>
             <div id="en-sentence-box" class="hidden mt-3 p-3.5 rounded-xl bg-m3-surface border border-m3-blue/25 space-y-2 fade-slide-in">
               <p id="en-real-sentence" class="text-sm font-medium text-m3-text"></p>
               <div class="flex flex-wrap gap-2">
-                <button type="button" onclick="speakCurrentSentence(1.0)" class="px-3 py-1 rounded-full text-xs bg-m3-bg border border-m3-border">🔊 Listen Sentence</button>
-                <button type="button" onclick="speakCurrentSentence(0.7)" class="px-3 py-1 rounded-full text-xs bg-m3-bg border border-m3-border">🐢 Slow Sentence</button>
+                <button type="button" data-action="speakCurrentSentence" data-args='[1.0]' class="px-3 py-1 rounded-full text-xs bg-m3-bg border border-m3-border">🔊 Listen Sentence</button>
+                <button type="button" data-action="speakCurrentSentence" data-args='[0.7]' class="px-3 py-1 rounded-full text-xs bg-m3-bg border border-m3-border">🐢 Slow Sentence</button>
               </div>
             </div>
           </div>
@@ -69,14 +69,14 @@
               <p class="text-xs font-bold uppercase tracking-wide text-m3-text">Quick Practice Check</p>
               <p class="text-[11px] text-m3-muted">Speak the word or sentence aloud to highlight matched vs. missed words.</p>
             </div>
-            <button type="button" onclick="startSayItCheck()" class="inline-flex items-center gap-1 px-4 py-2 rounded-full text-xs font-semibold bg-m3-green text-white hover:opacity-90">
+            <button type="button" data-action="startSayItCheck" class="inline-flex items-center gap-1 px-4 py-2 rounded-full text-xs font-semibold bg-m3-green text-white hover:opacity-90">
               <span>🎤</span><span id="en-say-it-label">Say It</span>
             </button>
           </div>
           <div id="en-recognition-note" class="hidden text-xs px-3 py-2 rounded-xl bg-m3-amberSoft text-m3-amberText"></div>
           <div id="en-manual-fallback" class="hidden flex gap-2">
             <input type="text" id="en-manual-input" placeholder="Type what you practiced..." class="flex-1 px-3 py-1.5 rounded-xl text-xs bg-m3-surface border border-m3-border" />
-            <button type="button" onclick="evaluateSpokenText(document.getElementById('en-manual-input').value)" class="px-3.5 py-1.5 rounded-full text-xs font-semibold bg-m3-blue text-white">Check Match</button>
+            <button type="button" data-action="evaluateManualInput" class="px-3.5 py-1.5 rounded-full text-xs font-semibold bg-m3-blue text-white">Check Match</button>
           </div>
           <div id="en-practice-result" class="hidden p-3 rounded-xl bg-m3-surface border border-m3-border space-y-2">
             <div class="flex items-center justify-between">

@@ -23,7 +23,7 @@
           id="topic-input"
           rows="3"
           maxlength="4000"
-          onkeydown="if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') handleAnalyze()"
+          data-on-keydown="submitOnCtrlEnter"
           placeholder="Ask anything, or paste what you're stuck on..."
           class="w-full resize-none bg-transparent text-[15px] leading-relaxed text-m3-text placeholder:text-m3-muted/75 focus:outline-none"
         ></textarea>
@@ -36,7 +36,7 @@
               <p id="image-preview-name" class="text-xs font-medium text-m3-text truncate max-w-[180px]"></p>
               <p id="image-preview-size" class="text-[11px] text-m3-muted"></p>
             </div>
-            <button type="button" onclick="clearUploadedImage()" aria-label="Remove image" class="w-6 h-6 rounded-full inline-flex items-center justify-center text-m3-muted hover:text-m3-red">
+            <button type="button" data-action="clearUploadedImage" aria-label="Remove image" class="w-6 h-6 rounded-full inline-flex items-center justify-center text-m3-muted hover:text-m3-red">
               <span class="material-symbols-outlined text-[16px]">close</span>
             </button>
           </div>
@@ -50,7 +50,7 @@
               <input type="file" id="image-file-input" accept="image/png,image/jpeg,image/webp" class="hidden" />
               <button
                 type="button"
-                onclick="document.getElementById('image-file-input').click()"
+                data-action="pickImage"
                 title="Upload handwritten notes, whiteboard sketch, or suspicious screenshot"
                 aria-label="Upload image"
                 class="w-8 h-8 rounded-full inline-flex items-center justify-center bg-m3-bg hover:bg-m3-blueSoft text-m3-muted hover:text-m3-blue border border-m3-border transition-colors"
@@ -60,18 +60,18 @@
 
               <div class="inline-flex items-center gap-1 bg-m3-bg px-2 py-1 rounded-full border border-m3-border">
                 <span class="text-m3-muted text-[11px] px-1">⏱</span>
-                <button type="button" data-dur="5" onclick="setDuration(5)" class="dur-pill px-2 py-0.5 rounded-full text-xs transition-all">5m</button>
-                <button type="button" data-dur="15" onclick="setDuration(15)" class="dur-pill px-2 py-0.5 rounded-full text-xs transition-all">15m</button>
-                <button type="button" data-dur="30" onclick="setDuration(30)" class="dur-pill px-2 py-0.5 rounded-full text-xs transition-all">30m</button>
+                <button type="button" data-dur="5" data-action="setDuration" data-args='[5]' class="dur-pill px-2 py-0.5 rounded-full text-xs transition-all">5m</button>
+                <button type="button" data-dur="15" data-action="setDuration" data-args='[15]' class="dur-pill px-2 py-0.5 rounded-full text-xs transition-all">15m</button>
+                <button type="button" data-dur="30" data-action="setDuration" data-args='[30]' class="dur-pill px-2 py-0.5 rounded-full text-xs transition-all">30m</button>
               </div>
             </div>
 
             <!-- Depth -->
             <div class="inline-flex items-center gap-1 bg-m3-bg px-2 py-1 rounded-full border border-m3-border">
               <span class="text-m3-muted text-[11px] px-1">◐</span>
-              <button type="button" data-depth="beginner" onclick="setDepth('beginner')" class="depth-pill px-2.5 py-0.5 rounded-full text-xs transition-all">Beginner</button>
-              <button type="button" data-depth="task_ready" onclick="setDepth('task_ready')" class="depth-pill px-2.5 py-0.5 rounded-full text-xs transition-all">Task-Ready</button>
-              <button type="button" data-depth="pro" onclick="setDepth('pro')" class="depth-pill px-2.5 py-0.5 rounded-full text-xs transition-all">Pro</button>
+              <button type="button" data-depth="beginner" data-action="setDepth" data-args='["beginner"]' class="depth-pill px-2.5 py-0.5 rounded-full text-xs transition-all">Beginner</button>
+              <button type="button" data-depth="task_ready" data-action="setDepth" data-args='["task_ready"]' class="depth-pill px-2.5 py-0.5 rounded-full text-xs transition-all">Task-Ready</button>
+              <button type="button" data-depth="pro" data-action="setDepth" data-args='["pro"]' class="depth-pill px-2.5 py-0.5 rounded-full text-xs transition-all">Pro</button>
             </div>
           </div>
 
@@ -80,7 +80,7 @@
             <button
               type="button"
               id="start-btn"
-              onclick="handleAnalyze()"
+              data-action="handleAnalyze"
               class="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full text-xs sm:text-sm font-semibold text-white bg-m3-blue hover:bg-m3-blueHover shadow-m3-sm transition-all disabled:opacity-50"
             >
               <span>Start Visual Breakdown</span>
@@ -94,28 +94,28 @@
       <div class="flex flex-wrap items-center justify-center gap-2">
         <button
           type="button"
-          onclick="prefillChip('Spot an AI voice clone or UPI QR payment scam', 15, 'beginner')"
+          data-action="prefillChip" data-args='["Spot an AI voice clone or UPI QR payment scam",15,"beginner"]'
           class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-medium bg-m3-surface border border-m3-border text-m3-text hover:border-m3-blue hover:bg-m3-blueSoft/40 shadow-m3-sm transition-all"
         >
           <span>🛡️</span><span>Spot an AI / UPI scam</span>
         </button>
         <button
           type="button"
-          onclick="prefillChip('Practice English pronunciation, syllable stress & daily vocab', 15, 'beginner')"
+          data-action="prefillChip" data-args='["Practice English pronunciation, syllable stress & daily vocab",15,"beginner"]'
           class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-medium bg-m3-surface border border-m3-border text-m3-text hover:border-m3-blue hover:bg-m3-blueSoft/40 shadow-m3-sm transition-all"
         >
           <span>🗣️</span><span>English &amp; vocab</span>
         </button>
         <button
           type="button"
-          onclick="prefillChip('Baby & newborn speech routines (0–36 months)', 15, 'beginner')"
+          data-action="prefillChip" data-args='["Baby & newborn speech routines (0\u201336 months)",15,"beginner"]'
           class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-medium bg-m3-surface border border-m3-border text-m3-text hover:border-m3-blue hover:bg-m3-blueSoft/40 shadow-m3-sm transition-all"
         >
           <span>👶</span><span>Newborn speech</span>
         </button>
         <button
           type="button"
-          onclick="prefillChip('Debug p99 latency spikes in a RAG + tool-calling agent', 15, 'pro')"
+          data-action="prefillChip" data-args='["Debug p99 latency spikes in a RAG + tool-calling agent",15,"pro"]'
           class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-medium bg-m3-surface border border-m3-border text-m3-text hover:border-m3-blue hover:bg-m3-blueSoft/40 shadow-m3-sm transition-all"
         >
           <span>⚙️</span><span>AI / FDE debug</span>

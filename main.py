@@ -238,7 +238,7 @@ def create_app(settings: Optional[Settings] = None, gemini: Optional[GeminiClien
         h["Permissions-Policy"] = "camera=(), microphone=(self), geolocation=()"
         h["Content-Security-Policy"] = (
             "default-src 'self'; "
-            "script-src 'self' 'unsafe-inline' https://cdn.tailwindcss.com https://cdn.jsdelivr.net; "
+            "script-src 'self' https://cdn.tailwindcss.com https://cdn.jsdelivr.net; "
             "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
             "font-src 'self' data: https://fonts.gstatic.com; "
             "img-src 'self' data: blob:; "

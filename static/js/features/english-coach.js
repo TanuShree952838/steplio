@@ -118,7 +118,7 @@ function renderVocabDeck() {
     d.innerHTML = `
       <div class="flex items-center justify-between">
         <strong class="text-xs font-bold text-m3-text">${escapeHtml(c.word)}</strong>
-        <button type="button" onclick="speakText(VOCAB_DECK[${idx}].ex, 0.95)" class="px-2 py-0.5 rounded-full text-[11px] bg-m3-surface border border-m3-border">🔊 Hear</button>
+        <button type="button" data-action="speakVocabExample" data-args="[${idx}]" class="px-2 py-0.5 rounded-full text-[11px] bg-m3-surface border border-m3-border">🔊 Hear</button>
       </div>
       <p class="text-[11px] text-m3-muted">${escapeHtml(c.meaning)}</p>
       <p class="text-[11px] text-m3-red">✕ ${escapeHtml(c.mistake)}</p>

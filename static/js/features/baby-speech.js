@@ -86,7 +86,7 @@ function renderBabySpeechGuide() {
           ${BABY_SVGS[r.icon] || BABY_SVGS.feed}
           <h3 class="font-display text-sm font-bold text-m3-text">${escapeHtml(r.m)}</h3>
         </div>
-        <button type="button" onclick="speakText(BABY_STAGES[babyKey].routines[${idx}].say, 0.85)" class="px-2.5 py-1 rounded-full text-[11px] bg-m3-bg border border-m3-border">🔊 Hear</button>
+        <button type="button" data-action="speakRoutine" data-args="[${idx}]" class="px-2.5 py-1 rounded-full text-[11px] bg-m3-bg border border-m3-border">🔊 Hear</button>
       </div>
       <div class="p-2.5 rounded-xl bg-m3-blueSoft/60 text-xs"><strong class="text-m3-blue">Say:</strong> ${escapeHtml(r.say)}</div>
       <div class="p-2.5 rounded-xl bg-m3-amberSoft/70 text-xs"><strong class="text-m3-amberText">Baby:</strong> ${escapeHtml(r.baby)}</div>

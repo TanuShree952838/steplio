@@ -218,7 +218,7 @@ static/
 │                         english-coach, baby-speech, library, history, about, footer
 ├── css/app.css           global styles Tailwind utilities cannot express
 └── js/
-    ├── core/             infrastructure
+    ├── core/             infrastructure (actions.js: declarative events, see below)
     │   ├── tailwind-config.js  design tokens      ├── config.js    ?mock=1 flag
     │   ├── errors.js    global error banner       ├── state.js     shared UI state
     │   ├── resilience.js staged progress, Retry   ├── api.js       /api/* contract
@@ -233,8 +233,12 @@ static/
     │   ├── prompt-lab, english-coach, baby-speech
     │   ├── library ("Include paid" starts off), history (streaks, export/import)
     │   ├── tts (natural voice, player), tools (Calendar/Meet), ui (rail, takeaway, About)
-    └── app.js            shared utilities and first-paint init (loaded last, before the router)
+    ├── app.js            shared utilities and first-paint init
+    ├── actions-registry.js  maps every data-action name to its function (allowlist)
+    └── start.js          starts the router; the last script on the page
 ```
+
+**No inline scripts or handlers.** Markup uses `data-action="name" data-args='[...]'` (or `data-on-input` / `data-on-change` / `data-on-keydown`); `core/actions.js` runs only names registered in `actions-registry.js`. That is why the Content-Security-Policy has no `'unsafe-inline'` for scripts. To add a control: write the function, register it, use `data-action` in the partial. A test fails if markup uses an unregistered name.
 
 Progress lives in `localStorage` key `stepcheck_history_v1`. There are no accounts. Imported files are treated as untrusted and re-validated field by field.
 
