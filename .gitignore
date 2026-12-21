@@ -40,3 +40,6 @@ Thumbs.db
 .coverage
 htmlcov/
 .pytest_cache/
+
+# Static demo build output (python scripts/build_static.py)
+dist-static/
