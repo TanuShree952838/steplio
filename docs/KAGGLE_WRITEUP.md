@@ -5,9 +5,8 @@
 **Demo video (about 80 s):** https://www.youtube.com/watch?v=grYHX3bBPEc
 **Code:** https://github.com/TanuShree952838/steplio (public, Apache 2.0)
 **Live demo:** https://steplio-945919980205.asia-south1.run.app (Cloud Run, asia-south1). Add `?mock=1` for the offline demo with
-built-in sample lessons, which makes no AI calls. The event billing account expired during judging and I moved the project to
-a personal account, so the service may be restarting or unavailable. If it does not respond, the video shows it running and
-the steps below run it locally.
+built-in sample lessons, which makes no AI calls. If the live service is ever unavailable, the video shows it running and the
+steps below run it locally.
 **Run it yourself (about 1 minute, no API key):** `pip install -r requirements-dev.txt`, then
 `GEMINI_API_KEY=placeholder TRUSTED_PROXY_HOPS=0 uvicorn main:app --port 8000`, and open `http://localhost:8000/?mock=1`.
 
@@ -39,16 +38,15 @@ explanation instead. A summary, a day streak and a Google Calendar link or `.ics
 - Strict CSP with no inline scripts (events go through an allow-listed `data-action` registry). Learner text is fenced as
   data in prompts. Errors never leak upstream details. Calendar text is stripped and escaped.
 - "Include paid" is off by default and never switches on by itself.
-- Cost: scale to zero, a daily cap on billed Gemini calls and a Firestore-backed counter. Generated lessons are cached.
+- Cost: scale to zero, a daily cap on billed Gemini calls, a Firestore-backed counter and a monthly budget alert of about $5. Generated lessons are cached.
 
 ## Built with
 Python, FastAPI, vanilla JS (no build step), Gemini, Vertex AI, Cloud Run, Firestore, Cloud Build, Artifact Registry.
 269 automated tests (backend plus headless-Chrome flows).
 
 ## Honest limits
-- Hosting: the event billing account expired, so the live service depends on a personal account's credits and may be
-  unavailable. Its daily cap on Gemini calls pauses lessons with a clear notice when reached. The offline demo (`?mock=1`)
-  and the 269 tests need no billing.
+- Hosting: the live service runs on a personal billing account with a daily cap on Gemini calls, which pauses lessons with a
+  clear notice when reached. The offline demo (`?mock=1`) and the 269 tests need no billing.
 - Small model: articles are often shorter than the 100 to 150 word target. `gemini-3.5-flash` would likely fix this at higher cost.
 - Indian English and Hindi voices use the learner's browser voices, so quality depends on the device.
 - Calendar and Meet are a link, an `.ics` file and a demo stub; there is no live Meet integration.
