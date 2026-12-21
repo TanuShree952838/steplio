@@ -269,7 +269,7 @@ Errors are generic by design: `400` input, `413` size, `422` blocked, `429` rate
 
 ## Docs
 
-[`docs/ARCHITECTURE_FLOW.md`](docs/ARCHITECTURE_FLOW.md) (diagrams, 30-second pitches) · [`DECISIONS.md`](DECISIONS.md) (decision table) · [`ARCHITECTURE.md`](ARCHITECTURE.md) (security checklist)
+[`docs/ARCHITECTURE_FLOW.md`](docs/ARCHITECTURE_FLOW.md) (how each module works, edge cases) · [`DECISIONS.md`](DECISIONS.md) (decision table) · [`ARCHITECTURE.md`](ARCHITECTURE.md) (security checklist)
 
 <div align="center">
 
