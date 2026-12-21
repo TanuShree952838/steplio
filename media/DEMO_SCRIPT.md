@@ -1,6 +1,6 @@
 # Steplio demo video: script, captions and YouTube text
 
-`steplio-demo.mp4` was recorded from the real app (sample lessons, `?mock=1`) by `record_demo.py`, with the voiceover below
+`steplio-demo.mp4` (hosted on YouTube, not stored in the repo; regenerate it locally) was recorded from the real app (sample lessons, `?mock=1`) by `record_demo.py`, with the voiceover below
 read by the macOS Indian English voice. Re-record any time: `python media/record_demo.py` (add `--no-voice` for captions only).
 To record your own voice instead, play the video and talk over this script, or run with `--no-voice` and add audio in YouTube Studio.
 
