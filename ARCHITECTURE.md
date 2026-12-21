@@ -3,19 +3,21 @@
 ## Service topology
 
 One stateless FastAPI service serves the REST API (`/api/*`) and the static
-frontend (`/`) on `$PORT`. No database, cache cluster, or queue.
+frontend (`/`) on `$PORT`. Shared state (daily call counter, caches) lives in Firestore in production and in memory locally.
+Gemini is called only from `services/gemini_client.py` (google-genai SDK).
 
-```
-Browser ── HTTPS ──> Cloud Run: FastAPI / Uvicorn
-                       |-- GET  /               static/index.html
-                       |-- GET  /health         {status, timestamp}
-                       |-- POST /api/analyze    map + milestones
-                       |-- POST /api/check-step verify attempt | Socratic hint
-                       |-- POST /api/teach-back score + misconception radar
-                       |-- POST /api/prompt-lab rough idea -> structured gold prompt
-                       v
-                     services/gemini_client.py ──> Gemini API (google-genai SDK)
-```
+| Route | Purpose |
+|---|---|
+| `GET /`, `/library`, `/about`, `/history`, `/prompt-lab` | The single-page app shell |
+| `GET /health` | Status and timestamp |
+| `POST /api/analyze` | Build a lesson: steps, story frames, plan |
+| `POST /api/check-step` | Judge an attempt, or return a hint tier |
+| `POST /api/teach-back` | Score a teach-back and flag misconceptions |
+| `POST /api/prompt-lab` | Turn a rough idea into a structured prompt |
+| `POST /api/resources` | Curated "Go Deeper" links (Google Search grounding) |
+| `POST /api/tts` | Optional server voice (off unless a provider is configured) |
+| `GET /api/capacity`, `/api/capabilities` | Whether AI lessons and server voices are available |
+| `GET /api/tools`, `POST /api/tools/{tool}/execute` | Calendar link and `.ics`, Meet demo stub |
 
 ## Modules
 
