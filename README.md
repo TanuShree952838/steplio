@@ -159,7 +159,7 @@ export GEMINI_API_KEY=your_key TRUSTED_PROXY_HOPS=0
 uvicorn main:app --reload --port 8000
 
 # Tests (fake Gemini, no key; browser tests need Chrome and skip without it)
-pytest -q                       # 268 passed
+pytest -q                       # 269 passed
 ```
 
 ---
