@@ -2,7 +2,7 @@
 
 **Subtitle:** Free-first, guest-only, zero sign-up. Every step teaches before it asks, powered by Gemini on Vertex AI.
 
-**Demo video (about 80 s):** see the video attached to this writeup
+**Demo video (about 80 s):** https://www.youtube.com/watch?v=grYHX3bBPEc
 **Code:** https://github.com/TanuShree952838/steplio (public, Apache 2.0)
 **Live demo:** https://steplio-945919980205.asia-south1.run.app (Cloud Run, asia-south1). Add `?mock=1` for the offline demo with
 built-in sample lessons, which makes no AI calls. The event billing account expired during judging and I moved the project to

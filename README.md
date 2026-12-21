@@ -7,13 +7,19 @@
 ![Python](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)
 ![FastAPI](https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white)
 ![Vanilla JS](https://img.shields.io/badge/Vanilla_JS-no_build_step-F7DF1E?logo=javascript&logoColor=black)
-![Gemini](https://img.shields.io/badge/Gemini-2.5_Flash-4285F4?logo=googlegemini&logoColor=white)
+![Gemini](https://img.shields.io/badge/Gemini-3.1_Flash--Lite-4285F4?logo=googlegemini&logoColor=white)
 ![Strict CSP](https://img.shields.io/badge/CSP-no_unsafe--inline_scripts-2e7d32)
 ![Guest first](https://img.shields.io/badge/Guest--first-no_accounts-6a1b9a)
 ![Budget](https://img.shields.io/badge/Budget-%240%E2%80%93%245%2Fmonth-orange)
-![Tests](https://img.shields.io/badge/tests-268_passing-brightgreen)
+![Tests](https://img.shields.io/badge/tests-269_passing-brightgreen)
 
 [Overview](#overview) · [How it works](#how-it-works) · [Architecture](#architecture) · [Features](#features) · [Quick start](#quick-start) · [Docs](#docs)
+
+### ▶ Watch the demo (about 80 seconds)
+
+[![Steplio demo video](media/steplio-cover.png)](https://www.youtube.com/watch?v=grYHX3bBPEc)
+
+[Watch on YouTube](https://www.youtube.com/watch?v=grYHX3bBPEc)
 
 </div>
 
