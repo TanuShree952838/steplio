@@ -43,3 +43,7 @@ htmlcov/
 
 # Static demo build output (python scripts/build_static.py)
 dist-static/
+
+# Demo video: hosted on YouTube, regenerate with media/record_demo.py
+media/steplio-demo.mp4
+media/voiceover.wav
